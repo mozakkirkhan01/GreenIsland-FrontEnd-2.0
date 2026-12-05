@@ -707,4 +707,23 @@ updateTripStatus(obj: any) {
   deleteCity(obj: any) {
     return this.http.post(this.apiUrl + "City/deleteCity", obj, { headers: this.headers })
   }
+
+  /* ---------------------------------------------------------------------- */
+
+  // Notification
+  getNotificationList(obj: any) {
+    return this.http.post(this.apiUrl + "Notification/NotificationList", obj, { headers: this.headers })
+  }
+
+  markNotificationRead(obj: any) {
+    return this.http.post(this.apiUrl + "Notification/MarkAsRead", obj, { headers: this.headers })
+  }
+
+  markAllNotificationsRead(obj: any) {
+    return this.http.post(this.apiUrl + "Notification/MarkAllAsRead", obj, { headers: this.headers })
+  }
+
+  deleteNotification(obj: any) {
+    return this.http.post(this.apiUrl + "Notification/DeleteNotification", obj, { headers: this.headers })
+  }
 }

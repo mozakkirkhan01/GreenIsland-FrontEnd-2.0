@@ -68,242 +68,76 @@
                     <button type="button" class="btn header-item noti-icon waves-effect"
                         id="page-header-notifications-dropdown" data-bs-toggle="dropdown" aria-haspopup="true"
                         aria-expanded="false">
-                        <i class="bx bx-bell bx-tada"></i>
-                        <span class="badge bg-danger rounded-pill">5</span>
+                        <i class="bx bx-bell" [class.bx-tada]="notificationService.unreadCount() > 0"></i>
+                        @if (notificationService.unreadCount() > 0) {
+                            <span class="badge bg-danger rounded-pill">
+                                {{ notificationService.unreadCount() > 99 ? '99+' : notificationService.unreadCount() }}
+                            </span>
+                        }
                     </button>
                     <div class="dropdown-menu dropdown-menu-lg dropdown-menu-end p-0"
                         aria-labelledby="page-header-notifications-dropdown">
-                        <div class="p-3">
+                        <div class="p-3 border-bottom">
                             <div class="row align-items-center">
                                 <div class="col">
-                                    <h6 class="m-0" key="t-notifications">Notifications <span class="badge bg-primary ms-2">5 New</span></h6>
+                                    <h6 class="m-0" key="t-notifications">
+                                        Notifications
+                                        @if (notificationService.unreadCount() > 0) {
+                                            <span class="badge bg-primary ms-2">{{ notificationService.unreadCount() }} New</span>
+                                        }
+                                    </h6>
                                 </div>
-                                <div class="col-auto">
-                                    <a href="#!" class="small" key="t-view-all">View All</a>
+                                <div class="col-auto d-flex align-items-center gap-2">
+                                    @if (notificationService.unreadCount() > 0) {
+                                        <a href="javascript:void(0)" class="small text-muted"
+                                            (click)="markAllNotificationsRead($event)">Mark all read</a>
+                                    }
+                                    <a href="javascript:void(0)" class="small" key="t-view-all"
+                                        (click)="openAllNotifications($event)">View All</a>
                                 </div>
                             </div>
                         </div>
-                        <div data-simplebar style="max-height: 300px;">
-                            
-                            <!-- Booking Notification -->
-                            <a href="javascript: void(0);" class="text-reset notification-item">
-                                <div class="d-flex">
-                                    <div class="avatar-xs me-3">
-                                        <span class="avatar-title bg-primary rounded-circle font-size-16">
-                                            <i class="bx bx-calendar-check"></i>
-                                        </span>
-                                    </div>
-                                    <div class="flex-grow-1">
-                                        <h6 class="mb-1">New Booking Confirmed</h6>
-                                        <div class="font-size-12 text-muted">
-                                            <p class="mb-1"><strong>Mr. Rajesh Kumar</strong> booked <strong>Maldives Family Package</strong> for 5 persons</p>
-                                            <p class="mb-0"><i class="mdi mdi-clock-outline"></i> 5 min ago</p>
-                                        </div>
-                                    </div>
+                        <div style="max-height: 320px; overflow-y: auto;">
+                            @if (notificationService.dropdownNotifications().length === 0) {
+                                <div class="text-center py-4 px-3 text-muted">
+                                    <i class="bx bx-bell-off fs-2 d-block mb-1 opacity-50"></i>
+                                    <span class="font-size-13">No notifications yet</span>
                                 </div>
-                            </a>
-
-                            <!-- Payment Notification -->
-                            <a href="javascript: void(0);" class="text-reset notification-item">
-                                <div class="d-flex">
-                                    <div class="avatar-xs me-3">
-                                        <span class="avatar-title bg-success rounded-circle font-size-16">
-                                            <i class="bx bx-credit-card"></i>
-                                        </span>
-                                    </div>
-                                    <div class="flex-grow-1">
-                                        <h6 class="mb-1">Payment Received</h6>
-                                        <div class="font-size-12 text-muted">
-                                            <p class="mb-1"><strong>₹45,000</strong> received for booking <strong>#BK-2026-0045</strong></p>
-                                            <p class="mb-0"><i class="mdi mdi-clock-outline"></i> 15 min ago</p>
+                            } @else {
+                                @for (item of notificationService.dropdownNotifications(); track item.NotificationRecipientId) {
+                                    <a href="javascript:void(0);"
+                                        class="text-reset notification-item"
+                                        [class.notification-unread]="!item.IsRead"
+                                        (click)="onNotificationClick(item, $event)">
+                                        <div class="d-flex">
+                                            <div class="avatar-xs me-3 flex-shrink-0">
+                                                <span [class]="'avatar-title rounded-circle font-size-16 ' + (item.ColorClass || 'bg-primary')">
+                                                    <i [class]="item.IconClass || 'bx bx-bell'"></i>
+                                                </span>
+                                            </div>
+                                            <div class="flex-grow-1">
+                                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                                    <h6 class="mb-0" [class.fw-semibold]="!item.IsRead">{{ item.Title }}</h6>
+                                                    @if (!item.IsRead) {
+                                                        <span class="unread-dot ms-2 flex-shrink-0" title="Unread"></span>
+                                                    }
+                                                </div>
+                                                <div class="font-size-12 text-muted">
+                                                    <p class="mb-1">{{ item.Message }}</p>
+                                                    <p class="mb-0">
+                                                        <i class="mdi mdi-clock-outline"></i>
+                                                        {{ notificationService.formatTimeAgo(item.CreatedOn) }}
+                                                    </p>
+                                                </div>
+                                            </div>
                                         </div>
-                                    </div>
-                                </div>
-                            </a>
-
-                            <!-- Customer Inquiry -->
-                            <a href="javascript: void(0);" class="text-reset notification-item">
-                                <div class="d-flex">
-                                    <div class="avatar-xs me-3">
-                                        <span class="avatar-title bg-warning rounded-circle font-size-16">
-                                            <i class="bx bx-user-check"></i>
-                                        </span>
-                                    </div>
-                                    <div class="flex-grow-1">
-                                        <h6 class="mb-1">New Customer Inquiry</h6>
-                                        <div class="font-size-12 text-muted">
-                                            <p class="mb-1"><strong>Priya Sharma</strong> inquired about <strong>European Tour Packages</strong></p>
-                                            <p class="mb-0"><i class="mdi mdi-clock-outline"></i> 45 min ago</p>
-                                        </div>
-                                    </div>
-                                </div>
-                            </a>
-
-                            <!-- Urgent: Payment Due -->
-                            <a href="javascript: void(0);" class="text-reset notification-item">
-                                <div class="d-flex">
-                                    <div class="avatar-xs me-3">
-                                        <span class="avatar-title bg-danger rounded-circle font-size-16">
-                                            <i class="bx bx-error-circle"></i>
-                                        </span>
-                                    </div>
-                                    <div class="flex-grow-1">
-                                        <h6 class="mb-1">⚠️ Payment Due Alert</h6>
-                                        <div class="font-size-12 text-muted">
-                                            <p class="mb-1"><strong>₹34,000</strong> due for booking <strong>#BK-2026-0038</strong> - 2 days overdue</p>
-                                            <p class="mb-0"><i class="mdi mdi-clock-outline"></i> 1 hour ago</p>
-                                        </div>
-                                    </div>
-                                </div>
-                            </a>
-
-                            <!-- Tour Reminder -->
-                            <a href="javascript: void(0);" class="text-reset notification-item">
-                                <div class="d-flex">
-                                    <div class="avatar-xs me-3">
-                                        <span class="avatar-title bg-info rounded-circle font-size-16">
-                                            <i class="bx bx-plane-takeoff"></i>
-                                        </span>
-                                    </div>
-                                    <div class="flex-grow-1">
-                                        <h6 class="mb-1">Upcoming Tour Departure</h6>
-                                        <div class="font-size-12 text-muted">
-                                            <p class="mb-1"><strong>Thailand Adventure Tour</strong> departs in <strong>3 days</strong></p>
-                                            <p class="mb-0"><i class="mdi mdi-clock-outline"></i> 2 hours ago</p>
-                                        </div>
-                                    </div>
-                                </div>
-                            </a>
-
-                            <!-- Visa Processing -->
-                            <a href="javascript: void(0);" class="text-reset notification-item">
-                                <div class="d-flex">
-                                    <div class="avatar-xs me-3">
-                                        <span class="avatar-title bg-secondary rounded-circle font-size-16">
-                                            <i class="bx bx-passport"></i>
-                                        </span>
-                                    </div>
-                                    <div class="flex-grow-1">
-                                        <h6 class="mb-1">Visa Application Update</h6>
-                                        <div class="font-size-12 text-muted">
-                                            <p class="mb-1">Visa approved for <strong>Mr. Amit Singh</strong> - Dubai Tour</p>
-                                            <p class="mb-0"><i class="mdi mdi-clock-outline"></i> 3 hours ago</p>
-                                        </div>
-                                    </div>
-                                </div>
-                            </a>
-
-                            <!-- Hotel Booking -->
-                            <a href="javascript: void(0);" class="text-reset notification-item">
-                                <div class="d-flex">
-                                    <div class="avatar-xs me-3">
-                                        <span class="avatar-title bg-primary rounded-circle font-size-16">
-                                            <i class="bx bx-hotel"></i>
-                                        </span>
-                                    </div>
-                                    <div class="flex-grow-1">
-                                        <h6 class="mb-1">Hotel Confirmation</h6>
-                                        <div class="font-size-12 text-muted">
-                                            <p class="mb-1"><strong>5-Star Resort</strong> confirmed for <strong>Honeymoon Package</strong></p>
-                                            <p class="mb-0"><i class="mdi mdi-clock-outline"></i> 5 hours ago</p>
-                                        </div>
-                                    </div>
-                                </div>
-                            </a>
-
-                            <!-- Promotional Offer -->
-                            <a href="javascript: void(0);" class="text-reset notification-item">
-                                <div class="d-flex">
-                                    <div class="avatar-xs me-3">
-                                        <span class="avatar-title bg-success rounded-circle font-size-16">
-                                            <i class="bx bx-gift"></i>
-                                        </span>
-                                    </div>
-                                    <div class="flex-grow-1">
-                                        <h6 class="mb-1">🎉 Promotional Campaign Active</h6>
-                                        <div class="font-size-12 text-muted">
-                                            <p class="mb-1"><strong>Summer Special:</strong> 20% off on all European packages</p>
-                                            <p class="mb-0"><i class="mdi mdi-clock-outline"></i> 1 day ago</p>
-                                        </div>
-                                    </div>
-                                </div>
-                            </a>
-
-                            <!-- New Tour Package -->
-                            <a href="javascript: void(0);" class="text-reset notification-item">
-                                <div class="d-flex">
-                                    <div class="avatar-xs me-3">
-                                        <span class="avatar-title bg-info rounded-circle font-size-16">
-                                            <i class="bx bx-map-pin"></i>
-                                        </span>
-                                    </div>
-                                    <div class="flex-grow-1">
-                                        <h6 class="mb-1">New Tour Package Added</h6>
-                                        <div class="font-size-12 text-muted">
-                                            <p class="mb-1"><strong>Kerala Backwaters Special</strong> now available for booking</p>
-                                            <p class="mb-0"><i class="mdi mdi-clock-outline"></i> 1 day ago</p>
-                                        </div>
-                                    </div>
-                                </div>
-                            </a>
-
-                            <!-- Refund Processed -->
-                            <a href="javascript: void(0);" class="text-reset notification-item">
-                                <div class="d-flex">
-                                    <div class="avatar-xs me-3">
-                                        <span class="avatar-title bg-warning rounded-circle font-size-16">
-                                            <i class="bx bx-refresh"></i>
-                                        </span>
-                                    </div>
-                                    <div class="flex-grow-1">
-                                        <h6 class="mb-1">Refund Processed</h6>
-                                        <div class="font-size-12 text-muted">
-                                            <p class="mb-1"><strong>₹12,000</strong> refunded for cancelled booking <strong>#BK-2026-0035</strong></p>
-                                            <p class="mb-0"><i class="mdi mdi-clock-outline"></i> 2 days ago</p>
-                                        </div>
-                                    </div>
-                                </div>
-                            </a>
-
-                            <!-- Staff Alert -->
-                            <a href="javascript: void(0);" class="text-reset notification-item">
-                                <div class="d-flex">
-                                    <div class="avatar-xs me-3">
-                                        <span class="avatar-title bg-danger rounded-circle font-size-16">
-                                            <i class="bx bx-user-x"></i>
-                                        </span>
-                                    </div>
-                                    <div class="flex-grow-1">
-                                        <h6 class="mb-1">Staff Attendance Alert</h6>
-                                        <div class="font-size-12 text-muted">
-                                            <p class="mb-1"><strong>3 staff members</strong> marked absent today</p>
-                                            <p class="mb-0"><i class="mdi mdi-clock-outline"></i> 2 days ago</p>
-                                        </div>
-                                    </div>
-                                </div>
-                            </a>
-
-                            <!-- Monthly Report -->
-                            <a href="javascript: void(0);" class="text-reset notification-item">
-                                <div class="d-flex">
-                                    <div class="avatar-xs me-3">
-                                        <span class="avatar-title bg-secondary rounded-circle font-size-16">
-                                            <i class="bx bx-stats"></i>
-                                        </span>
-                                    </div>
-                                    <div class="flex-grow-1">
-                                        <h6 class="mb-1">Monthly Report Ready</h6>
-                                        <div class="font-size-12 text-muted">
-                                            <p class="mb-1"><strong>156 bookings</strong> this month - Revenue: ₹45,00,000</p>
-                                            <p class="mb-0"><i class="mdi mdi-clock-outline"></i>This Project is created by Md Mozakkir khan</p>
-                                        </div>
-                                    </div>
-                                </div>
-                            </a>
-
+                                    </a>
+                                }
+                            }
                         </div>
                         <div class="p-2 border-top d-grid">
-                            <a class="btn btn-sm btn-link font-size-14 text-center" href="javascript:void(0)">
+                            <a class="btn btn-sm btn-link font-size-14 text-center" href="javascript:void(0)"
+                                (click)="openAllNotifications($event)">
                                 <i class="mdi mdi-arrow-right-circle me-1"></i><span key="t-view-more">View All Notifications</span>
                             </a>
                         </div>

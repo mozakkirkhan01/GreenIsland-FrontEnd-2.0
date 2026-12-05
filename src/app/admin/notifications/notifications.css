@@ -1,0 +1,17 @@
+.notification-row {
+  border-left: 3px solid transparent;
+  transition: background-color 0.15s ease;
+}
+
+.notification-row.unread {
+  background-color: #f4f7ff;
+  border-left-color: #556ee6;
+}
+
+.notification-row.clickable {
+  cursor: pointer;
+}
+
+.notification-row:hover {
+  background-color: #eef2fb;
+}

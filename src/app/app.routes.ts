@@ -40,6 +40,7 @@ import { QuerySteptwo } from './agent/query-steptwo/query-steptwo';
 import { QueryStepthree } from './agent/query-stepthree/query-stepthree';
 import { QueryStepfour } from './agent/query-stepfour/query-stepfour';
 import { QueryConvert } from './agent/query-convert/query-convert';
+import { Notifications } from './admin/notifications/notifications';
 export const routes: Routes = [
 // 👉 First Page = Login
   { path: '', redirectTo: 'admin-login', pathMatch: 'full' },
@@ -84,6 +85,7 @@ export const routes: Routes = [
       { path: 'term-condition', component: TermCondition},
       { path: 'template', component: Template},
       { path: 'agency', component: Agency},
+      { path: 'notifications', component: Notifications },
     ]
   },
     // 👉 agnet Area

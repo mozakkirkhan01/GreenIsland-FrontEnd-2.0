@@ -1,14 +1,14 @@
-import { Component, HostListener, Inject, OnInit,  } from '@angular/core';
+import { Component, HostListener, Inject, OnDestroy, OnInit, ChangeDetectorRef } from '@angular/core';
 import { RouterOutlet, RouterModule, Router } from '@angular/router';
 import { CommonModule, DOCUMENT } from '@angular/common';
 import { AppService } from '../../utils/app.service';
 import { LocalService } from '../../utils/local.service';
-import { RequestModel, StaffLoginModel } from '../../utils/interface';
+import { NotificationItemModel, RequestModel, StaffLoginModel } from '../../utils/interface';
 import { ConstantData } from "../../utils/constant-data";
 import { Status } from '../../utils/enum';
+import { NotificationStateService } from '../../utils/notification.service';
 import { ToastrService } from 'ngx-toastr';
 declare var bootstrap: any;
-import { ChangeDetectorRef } from '@angular/core';
 @Component({
   selector: 'app-admin-master',
   standalone: true,
@@ -16,7 +16,7 @@ import { ChangeDetectorRef } from '@angular/core';
   templateUrl: './admin-master.html',
   styleUrls: ['./admin-master.css']
 })
-export class AdminMaster implements OnInit {
+export class AdminMaster implements OnInit, OnDestroy {
 
   IsMenuShow = true;
   dataLoading: boolean = false;
@@ -32,7 +32,8 @@ export class AdminMaster implements OnInit {
     private router: Router,
     private service: AppService,
     private toastr: ToastrService,
-    private cdr: ChangeDetectorRef
+    private cdr: ChangeDetectorRef,
+    public notificationService: NotificationStateService
   ) { }
 
   ngOnInit(): void {
@@ -48,6 +49,11 @@ export class AdminMaster implements OnInit {
 
     this.getUserMenuList();   // call AFTER validation
     this.getCompanyList();
+    this.notificationService.startPolling(this.staffLogin.StaffLoginId);
+  }
+
+  ngOnDestroy(): void {
+    this.notificationService.stopPolling();
   }
   
   Company: any = {};
@@ -140,8 +146,42 @@ export class AdminMaster implements OnInit {
   }
 
   logOut() {
+    this.notificationService.stopPolling();
     this.localService.removeEmployeeDetail();
     this.router.navigate(['/admin-login']);
+  }
+
+  onNotificationClick(item: NotificationItemModel, event?: Event): void {
+    if (event) event.preventDefault();
+    this.notificationService.markAsRead(item);
+    this.closeNotificationDropdown();
+    if (item.ActionUrl) {
+      this.router.navigateByUrl(item.ActionUrl);
+    }
+  }
+
+  markAllNotificationsRead(event: Event): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.notificationService.markAllAsRead().subscribe();
+  }
+
+  openAllNotifications(event?: Event): void {
+    if (event) event.preventDefault();
+    this.closeNotificationDropdown();
+    this.router.navigate(['/admin/notifications']);
+  }
+
+  private closeNotificationDropdown(): void {
+    try {
+      const btn = this.document.getElementById('page-header-notifications-dropdown');
+      if (btn && typeof bootstrap !== 'undefined' && bootstrap.Dropdown) {
+        const instance = bootstrap.Dropdown.getInstance(btn) || bootstrap.Dropdown.getOrCreateInstance(btn);
+        instance.hide();
+      }
+    } catch {
+      // Ignore if Bootstrap dropdown instance is unavailable
+    }
   }
 
 

@@ -79,3 +79,19 @@ export interface ResponseModel {
     responseData: string,
     Message: string
 }
+
+export interface NotificationItemModel {
+    NotificationRecipientId: number;
+    NotificationId: number;
+    NotificationType: number;
+    Title: string;
+    Message: string;
+    IconClass: string;
+    ColorClass: string;
+    EntityType?: string;
+    EntityId?: number;
+    ActionUrl?: string;
+    IsRead: boolean;
+    ReadOn?: string | null;
+    CreatedOn: string;
+}

@@ -31,6 +31,7 @@ import { ConstantData } from '../../utils/constant-data';
 import { ActionModel, RequestModel, StaffLoginModel } from '../../utils/interface';
 import { Progress } from '../../component/progress/progress';
 import { TripStatus, TripStatusMap } from '../../utils/enum';
+import { NotificationStateService } from '../../utils/notification.service';
 
 // ── Interfaces ────────────────────────────────────────────
 export interface Trip {
@@ -90,6 +91,7 @@ export class Trips implements OnInit, AfterViewInit {
 
   private snackBar = inject(MatSnackBar);
   private loadData = inject(LoadDataService);
+  private notificationService = inject(NotificationStateService);
 
   // ── Signals ────────────────────────────────────────────
   loading = signal(false);
@@ -405,6 +407,7 @@ export class Trips implements OnInit, AfterViewInit {
     this.service.updateTripStatus(obj).subscribe({
       next: (response: any) => {
         if (response.Message === ConstantData.SuccessMessage) {
+          this.notificationService.refreshNow();
           this.toastr.success('Status updated successfully');
           this.loadTrips(); // Reload to refresh
         } else {

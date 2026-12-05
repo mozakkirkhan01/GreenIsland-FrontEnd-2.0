@@ -26,6 +26,7 @@ import { ConstantData } from '../../utils/constant-data';
 import { ActionModel, RequestModel, StaffLoginModel } from '../../utils/interface';
 import { Progress } from '../../component/progress/progress';
 import { LoadDataService } from '../../utils/load-data.service';
+import { NotificationStateService } from '../../utils/notification.service';
 
 // ─── Interfaces ───────────────────────────────────────────────────────────────
 
@@ -106,6 +107,7 @@ export class QueryStepone implements OnInit {
   private readonly cdr          = inject(ChangeDetectorRef);
   private readonly route        = inject(ActivatedRoute);
   private readonly loadDataService        = inject(LoadDataService);
+  private readonly notificationService    = inject(NotificationStateService);
 
   // ── State signals ─────────────────────────────────────────────────────────────
   dataLoading      = signal(false);
@@ -576,6 +578,7 @@ private patchFormWithExistingData(item: any): void {
         const res = r as SaveResponse;
 // Replace the success navigate line:
 if (res.Message === ConstantData.SuccessMessage) {
+  this.notificationService.refreshNow();
   this.toastr.success(
     this.QueryStepOneId > 0
       ? 'Query updated successfully'

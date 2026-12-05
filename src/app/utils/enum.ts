@@ -167,3 +167,13 @@ export enum GuestType {
     Adult =1,
     Child = 2
 }
+
+export enum NotificationType {
+    NewQuery = 1,
+    BookingConfirmed = 2,
+    BookingOnHold = 3,
+    PaymentReceived = 4,
+    PaymentDue = 5,
+    UpcomingDeparture = 6,
+    StatusChanged = 7
+}

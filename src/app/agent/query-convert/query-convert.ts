@@ -9,6 +9,7 @@ import { ConstantData } from '../../utils/constant-data';
 import { RequestModel, StaffLoginModel } from '../../utils/interface';
 import { LocalService } from '../../utils/local.service';
 import { QuoteConversionActionType, TripStatus } from '../../utils/enum';
+import { NotificationStateService } from '../../utils/notification.service';
 
 type MoneySource = { TotalPrice?: number; FinalPrice?: number; SellingPrice?: number; CostPrice?: number };
 
@@ -55,6 +56,7 @@ export class QueryConvert implements OnInit {
   private local = inject(LocalService);
   private toastr = inject(ToastrService);
   private sanitizer = inject(DomSanitizer);
+  private notificationService = inject(NotificationStateService);
 
   QueryStepOneId = 0;
   QuoteId = 0;
@@ -817,6 +819,7 @@ export class QueryConvert implements OnInit {
       next: (res: any) => {
         this.submitting.set(false);
         if (res?.Message === ConstantData.SuccessMessage) {
+          this.notificationService.refreshNow();
           this.toastr.success(successMessage);
           if (navigateAfter) {
             this.router.navigate(['/agent/query-stepfour', this.QueryStepOneId], {

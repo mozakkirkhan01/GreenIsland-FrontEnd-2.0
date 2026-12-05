@@ -1,0 +1,177 @@
+@if (loading()) {
+  <app-progress></app-progress>
+}
+
+<div class="page-content">
+  <div class="container-fluid">
+    <!-- Page Title -->
+    <div class="row">
+      <div class="col-12">
+        <div class="page-title-box d-sm-flex align-items-center justify-content-between">
+          <div class="d-flex align-items-center gap-2">
+            <h4 class="mb-sm-0 font-size-18">Notifications</h4>
+            @if (notificationService.unreadCount() > 0) {
+              <span class="badge bg-primary rounded-pill">
+                {{ notificationService.unreadCount() }} Unread
+              </span>
+            }
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <button type="button" class="btn btn-light btn-sm" (click)="refresh()" [disabled]="loading()">
+              <i class="bx bx-refresh me-1"></i> Refresh
+            </button>
+            <button type="button" class="btn btn-primary btn-sm"
+              (click)="markAllRead()"
+              [disabled]="notificationService.unreadCount() === 0 || loading()">
+              <i class="bx bx-check-double me-1"></i> Mark All Read
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Filter Card -->
+    <div class="card border-0 shadow-sm mb-3">
+      <div class="card-body py-3">
+        <div class="row g-2 align-items-center">
+          <div class="col-12 col-md-auto">
+            <div class="btn-group" role="group">
+              <button type="button" class="btn btn-sm"
+                [class.btn-primary]="activeTab() === 'all'"
+                [class.btn-outline-secondary]="activeTab() !== 'all'"
+                (click)="setTab('all')">
+                All
+              </button>
+              <button type="button" class="btn btn-sm"
+                [class.btn-primary]="activeTab() === 'unread'"
+                [class.btn-outline-secondary]="activeTab() !== 'unread'"
+                (click)="setTab('unread')">
+                Unread
+                @if (notificationService.unreadCount() > 0) {
+                  <span class="badge bg-danger ms-1">{{ notificationService.unreadCount() }}</span>
+                }
+              </button>
+            </div>
+          </div>
+
+          <div class="col-12 col-sm-5 col-md-3">
+            <select class="form-select form-select-sm"
+              [ngModel]="selectedType()"
+              (ngModelChange)="onTypeChange($event)">
+              @for (opt of typeOptions; track opt.value) {
+                <option [value]="opt.value">{{ opt.label }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="col-12 col-sm-7 col-md-4 ms-md-auto">
+            <div class="input-group input-group-sm">
+              <input type="text" class="form-control"
+                placeholder="Search title, guest, booking #..."
+                [(ngModel)]="searchText"
+                (keyup.enter)="onSearch()" />
+              @if (searchText) {
+                <button type="button" class="btn btn-outline-secondary" (click)="clearSearch()" title="Clear">
+                  <i class="bx bx-x"></i>
+                </button>
+              }
+              <button type="button" class="btn btn-outline-primary" (click)="onSearch()" title="Search">
+                <i class="bx bx-search"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Notifications List -->
+    <div class="card border-0 shadow-sm">
+      <div class="card-body p-0">
+        @if (items().length === 0 && !loading()) {
+          <div class="text-center py-5 text-muted">
+            <i class="bx bx-bell-off display-5 d-block mb-2 opacity-50"></i>
+            <h6 class="mb-1">No notifications found</h6>
+            <p class="mb-0 font-size-13">
+              {{ activeTab() === 'unread' ? 'You are all caught up!' : 'New inquiries, bookings, and alerts will appear here.' }}
+            </p>
+          </div>
+        } @else {
+          <div class="list-group list-group-flush">
+            @for (item of items(); track item.NotificationRecipientId) {
+              <div class="list-group-item notification-row d-flex align-items-start gap-3 py-3 px-3 px-md-4"
+                [class.unread]="!item.IsRead"
+                [class.clickable]="!!item.ActionUrl"
+                (click)="openItem(item)">
+                <div class="avatar-sm flex-shrink-0">
+                  <span [class]="'avatar-title rounded-circle font-size-18 ' + (item.ColorClass || 'bg-primary')">
+                    <i [class]="item.IconClass || 'bx bx-bell'"></i>
+                  </span>
+                </div>
+
+                <div class="flex-grow-1 min-w-0">
+                  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
+                    <div class="d-flex align-items-center gap-2">
+                      <h6 class="mb-0" [class.fw-semibold]="!item.IsRead">{{ item.Title }}</h6>
+                      @if (!item.IsRead) {
+                        <span class="badge bg-primary-subtle text-primary font-size-11">New</span>
+                      }
+                      <span class="badge bg-light text-muted font-size-11">{{ getTypeLabel(item.NotificationType) }}</span>
+                    </div>
+                    <small class="text-muted">
+                      <i class="mdi mdi-clock-outline me-1"></i>
+                      {{ notificationService.formatTimeAgo(item.CreatedOn) }}
+                      <span class="d-none d-md-inline">
+                        ({{ item.CreatedOn | date: 'dd MMM yyyy, h:mm a' }})
+                      </span>
+                    </small>
+                  </div>
+
+                  <p class="mb-2 text-muted font-size-13">{{ item.Message }}</p>
+
+                  <div class="d-flex align-items-center gap-2">
+                    @if (item.ActionUrl) {
+                      <button type="button" class="btn btn-sm btn-soft-primary py-0 px-2"
+                        (click)="openItem(item); $event.stopPropagation()">
+                        <i class="bx bx-link-external me-1"></i> Open
+                      </button>
+                    }
+                    @if (!item.IsRead) {
+                      <button type="button" class="btn btn-sm btn-soft-success py-0 px-2"
+                        (click)="markRead(item, $event)">
+                        <i class="bx bx-check me-1"></i> Mark Read
+                      </button>
+                    }
+                    <button type="button" class="btn btn-sm btn-soft-danger py-0 px-2 ms-auto"
+                      (click)="dismiss(item, $event)" title="Dismiss notification">
+                      <i class="bx bx-trash"></i>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            }
+          </div>
+        }
+      </div>
+
+      @if (totalCount() > pageSize) {
+        <div class="card-footer bg-white d-flex align-items-center justify-content-between py-2 px-3">
+          <span class="text-muted font-size-12">
+            Showing page {{ pageIndex() + 1 }} of {{ totalPages() }} ({{ totalCount() }} total)
+          </span>
+          <div class="btn-group btn-group-sm">
+            <button type="button" class="btn btn-outline-secondary"
+              [disabled]="pageIndex() === 0 || loading()"
+              (click)="prevPage()">
+              Previous
+            </button>
+            <button type="button" class="btn btn-outline-secondary"
+              [disabled]="pageIndex() + 1 >= totalPages() || loading()"
+              (click)="nextPage()">
+              Next
+            </button>
+          </div>
+        </div>
+      }
+    </div>
+  </div>
+</div>

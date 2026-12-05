@@ -1,0 +1,26 @@
+.notification-item {
+  display: block;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid #f1f3f5;
+  transition: background-color 0.15s ease;
+}
+
+.notification-item:last-child {
+  border-bottom: none;
+}
+
+.notification-item.notification-unread {
+  background-color: #f4f7ff;
+}
+
+.notification-item:hover {
+  background-color: #eef2fb;
+}
+
+.unread-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: #556ee6;
+  display: inline-block;
+}
