@@ -1,37 +1,93 @@
 import type { PdfBuildContext } from '../../quotation-pdf-engine';
-import { buildInfoGrid } from '../../components/info-box.component';
-import { SPACING } from '../../theme/spacing';
+import { COLORS } from '../../theme/colors';
+import { formatCommaLongDate, parseChildAges } from '../../helpers/formatter';
 
-/** Executive summary: personal greeting + a 4-up info grid (destination, dates, duration, pax). */
 export function buildSummarySection(ctx: PdfBuildContext): any[] {
   const trip = ctx.tripInfo;
-  const childCount = Math.max((ctx.totalGuestCount || 0) - (trip?.NoOfAdults || 0), 0);
-  const childAges = safeParseAges(trip?.ChildrenAges);
+  const companyName = (ctx.companyName || '').trim();
+  const adults = Number(trip?.NoOfAdults) || 0;
+  const ages = parseChildAges(trip?.ChildrenAges);
+  const childCount = Math.max(ages.length, Math.max((ctx.totalGuestCount || 0) - adults, 0));
 
-  return [
-    { text: `Dear ${trip?.ContactName || 'Guest'},`, style: 'h2' },
-    { text: `Greetings from ${trip?.AgencyName || 'us'}.`, margin: [0, 4, 0, 4] },
-    {
-      text: 'Our team has curated this quotation for your upcoming journey. Please review the details below, and let us know if you would like any adjustments to the services included.',
-      style: 'body', color: undefined, margin: [0, 0, 0, SPACING.md],
-    },
-    buildInfoGrid([
-      { label: 'Destination', value: trip?.DestinationName || '' },
-      { label: 'Start Date', value: ctx.formatDateLong(trip?.StartDate) },
-      { label: 'Duration', value: ctx.durationLabel },
-      {
-        label: 'Pax',
-        value: `${trip?.NoOfAdults || 0} Adults${childCount ? `, ${childCount} Children` : ''}`,
-        helper: childAges.length ? `Ages: ${childAges.join(', ')}` : undefined,
-      },
-    ], 4),
+  const paxLabel = childCount
+    ? `${adults} Adults, ${childCount} Child${childCount > 1 ? 'ren' : ''}${ages.length ? ` (${ages.map(a => `${a}y`).join(', ')})` : ''}`
+    : `${adults} Adults`;
+
+  const nights = Number(trip?.NoOfNights) || 0;
+  const days = nights + 1;
+
+  const nodes: any[] = [
+    { text: `Dear ${trip?.ContactName || 'Guest'},`, fontSize: 10.5, bold: true, color: COLORS.textPrimary, margin: [0, 6, 0, 12] },
   ];
-}
 
-function safeParseAges(raw: any): number[] {
-  if (!raw) return [];
-  try {
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch { return []; }
+  if (companyName) {
+    nodes.push({
+      text: [
+        { text: 'Greetings from ', fontSize: 10, color: COLORS.textPrimary },
+        { text: `${companyName}.`, fontSize: 10, bold: true, color: COLORS.textPrimary },
+      ],
+      margin: [0, 0, 0, 10],
+    });
+  }
+
+  nodes.push(
+    {
+      text: [
+        { text: 'Our sales team has put up this ', fontSize: 10, color: COLORS.textPrimary },
+        { text: 'Quote', fontSize: 10, bold: true, color: COLORS.textPrimary },
+        { text: " regarding your upcoming trip. Please go through it and let's know if you would like any changes in any of the provided services. Contact details are provided at the end.", fontSize: 10, color: COLORS.textPrimary },
+      ],
+      lineHeight: 1.35,
+      margin: [0, 0, 0, 22],
+    },
+    {
+      columns: [
+        {
+          width: '40%',
+          stack: [
+            { text: 'DESTINATION', fontSize: 8.5, color: COLORS.textMuted, margin: [0, 0, 0, 4] },
+            { text: trip?.DestinationName || '-', fontSize: 11, bold: true, color: COLORS.textPrimary },
+          ],
+        },
+        {
+          width: '32%',
+          stack: [
+            { text: 'START DATE', fontSize: 8.5, color: COLORS.textMuted, margin: [0, 0, 0, 4] },
+            { text: formatCommaLongDate(trip?.StartDate), fontSize: 11, bold: true, color: COLORS.textPrimary },
+          ],
+        },
+        {
+          width: '28%',
+          stack: [
+            { text: 'DURATION', fontSize: 8.5, color: COLORS.textMuted, margin: [0, 0, 0, 4] },
+            { text: `${nights} Nights  /  ${days} Days`, fontSize: 11, bold: true, color: COLORS.textPrimary },
+          ],
+        },
+      ],
+      columnGap: 12,
+      margin: [0, 0, 0, 14],
+    },
+    {
+      columns: [
+        {
+          width: '40%',
+          stack: [
+            { text: 'PAX', fontSize: 8.5, color: COLORS.textMuted, margin: [0, 0, 0, 4] },
+            { text: paxLabel, fontSize: 11, bold: true, color: COLORS.textPrimary },
+          ],
+        },
+        {
+          width: '60%',
+          stack: [
+            { text: 'TRIP ID', fontSize: 8.5, color: COLORS.textMuted, margin: [0, 0, 0, 4] },
+            { text: ctx.formatQuotationNo(trip?.QuotationNo), fontSize: 11, bold: true, color: COLORS.textPrimary },
+          ],
+        },
+      ],
+      columnGap: 12,
+      margin: [0, 0, 0, 22],
+    },
+  );
+
+  return nodes;
 }

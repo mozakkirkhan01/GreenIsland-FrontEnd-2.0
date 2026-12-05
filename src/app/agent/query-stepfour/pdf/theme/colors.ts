@@ -1,51 +1,54 @@
-/**
- * Central color palette. Nothing outside this file should hardcode a hex
- * value — every component/section imports COLORS and reads from here so a
- * rebrand is a one-file change.
- *
- * Palette below is tuned to match the reference brochure (Green Island):
- * deep emerald/teal for the brand header & footer bars, and a soft
- * indigo/lavender for section banner pills — the "Hotels / Accommodations",
- * "Quote Price", "Day-Wise Itinerary" etc. bands in the sample PDF.
- */
 export const COLORS = {
-  primary: '#0B4F4A',        // deep emerald — brand anchor (header/footer bars)
-  primaryDark: '#083B37',
-  primaryLight: '#E6F0EE',   // tint for banners / card fills
+  // Brand ribbon & footer palette (Reference PDF)
+  primary: '#2E3494',          // Royal indigo for section titles, hotel names, day titles
+  primaryDark: '#1E2470',
+  primaryLight: '#E8EAFD',     // Lavender tint for badges & soft fills
 
-  secondary: '#0E6E62',
-  accent: '#C6A15B',         // muted gold — premium accents, dividers, badges
-  accentLight: '#F5EEDD',
+  secondary: '#2786C4',
+  accent: '#F3BA24',           // Gold accent for stars
+  accentLight: '#FEF9E7',
 
-  // Indigo/lavender section-banner pair, matching the reference brochure's
-  // "Hotels / Accommodations", "Quote Price", "Day-Wise Itinerary" bands.
-  bannerFill: '#DEE1F7',
-  bannerAccentBar: '#3C3F9E',
+  headerGreenStart: '#9AB67B', // Olive/sage top ribbon gradient
+  headerGreenMid: '#749658',
+  headerGreenEnd: '#638448',
+  headerLimeTrim: '#8DC63F',
+  headerBlueWing: '#2786C4',   // Top-right website ribbon
+  footerBlueBar: '#349AD4',    // Full-width bottom office strip
 
-  success: '#1B8A5A',
+  // Section banner pill
+  bannerFill: '#DCE0FB',
+  bannerGradStart: '#BFC4FA',
+  bannerGradEnd: '#EFF1FE',
+  bannerAccentBar: '#3538C8',
+
+  // Badges (1st, 2nd, 3rd night pills, Day badge, '+' accordion box)
+  badgeBg: '#E4E7FD',
+  badgeBorder: '#7D84E0',
+  badgeText: '#282E91',
+
+  // Semantic accents
+  success: '#10B981',          // Inclusion green dot
   successLight: '#E8F5EE',
   warning: '#B98900',
   warningLight: '#FBF3DE',
-  danger: '#B3261E',
+  danger: '#EF4444',           // Exclusion red dot
   dangerLight: '#FBEAE9',
+  warningBar: '#8A2B1B',       // "Anything not mentioned..." left vertical bar
+  warningText: '#6E2B14',
+  starColor: '#F3BA24',        // Gold stars
 
-  // Small pill badges (e.g. hotel-card "1st Night" tag).
-  badgeBg: '#E6F0EE',
-  badgeText: '#0B4F4A',
-
-  // Star rating glyphs (hotel cards, price cards).
-  starColor: '#C6A15B',
-
-  textPrimary: '#1A2333',
-  textSecondary: '#65707A',
-  textMuted: '#9AA5AD',
+  // Ink & neutrals
+  textPrimary: '#111827',
+  textSecondary: '#4B5563',
+  textMuted: '#6B7280',
   textOnDark: '#FFFFFF',
 
-  bgLight: '#F7F8F9',
+  bgLight: '#F3F4F6',
   bgCard: '#FFFFFF',
-  bgDark: '#0B2B2A',
+  bgDark: '#0F291E',
 
-  border: '#E3E7E9',
-  borderStrong: '#C7CFD3',
-  watermark: '#94A3B8',
+  border: '#D1D5DB',
+  borderLight: '#E5E7EB',
+  borderStrong: '#9CA3AF',
+  watermark: '#64748B',
 };

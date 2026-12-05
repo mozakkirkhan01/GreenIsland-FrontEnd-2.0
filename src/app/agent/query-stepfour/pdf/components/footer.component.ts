@@ -1,92 +1,86 @@
 import { COLORS } from '../theme/colors';
-import { EMOJI } from '../theme/icons';
-import { PAGE_MARGINS } from '../theme/spacing';
-import { THEME_CONFIG, ThemeConfig } from '../theme/theme.config';
-import { truncate } from '../helpers/formatter';
+import { ThemeConfig } from '../theme/theme.config';
+import { svgPhone, svgMail, svgPin } from '../theme/icons';
 
 export interface FooterData {
-  agencyName: string;
+  companyName?: string;
   phone?: string;
   email?: string;
-  website?: string;
   address?: string;
-  /** Optional per-render theme (agency branding). Falls back to THEME_CONFIG. */
+  city?: string;
+  state?: string;
   theme?: ThemeConfig;
 }
 
-/**
- * Renders a compact branded footer: a hairline divider, an agency-name +
- * contact-icon row on the left, a "Page X of Y" counter on the right, and
- * a solid branch-office bar underneath — replacing the previous plain
- * centered contact line with a clearer, less noisy hierarchy.
- */
-export function buildFooter(data: FooterData, currentPage: number, pageCount: number): any {
-  const theme = data.theme || THEME_CONFIG;
-  const [left, , right] = PAGE_MARGINS;
-  const phone = data.phone || theme.agency.phone;
-  const email = data.email || theme.agency.email;
-  const website = data.website || theme.agency.website;
-  const address = data.address || theme.agency.headOffice;
+export function buildFooter(data: FooterData, currentPage: number): any {
+  if (currentPage === 1) return null; // Page 1 cover renders its own bottom contact strip
 
-  const branches = theme.agency.branchOffices
-    .map(b => `${b.label}: ${b.city}`)
-    .join('  |  ');
+  const phone = data.phone || '';
+  const email = data.email || '';
+  const address = data.address || '';
+
+  const locationSummary = [data.city, data.state].filter(Boolean).join(', ');
+  const barText = locationSummary
+    ? `Head Office : ${locationSummary}`
+    : (data.companyName || '');
 
   return {
+    margin: [0, 3, 0, 0],
     stack: [
-      { canvas: [{ type: 'line', x1: left, y1: 0, x2: 555 - right, y2: 0, lineWidth: 0.5, lineColor: COLORS.border }] },
-
       {
+        canvas: [{ type: 'line', x1: 20, y1: 0, x2: 575.28, y2: 0, lineWidth: 0.5, lineColor: COLORS.borderLight }],
+        margin: [0, 0, 0, 4],
+      },
+      {
+        margin: [22, 0, 22, 5],
         columns: [
-          {
-            width: '*',
-            text: [
-              {
-                // BUG FIX: same as header.component.ts — this always printed
-                // the THEME_CONFIG default agency name and ignored `data.agencyName`.
-                text: `${truncate(data.agencyName || theme.agency.shortName, 40)}   `,
-                fontSize: 8, bold: true, color: COLORS.primaryDark,
-              },
-              { text: `${EMOJI.phone} ${phone}   `, fontSize: 7.5, color: COLORS.textSecondary },
-              { text: `${EMOJI.globe} ${website}   `, fontSize: 7.5, color: COLORS.textSecondary },
-              { text: `${EMOJI.mail} ${email}   `, fontSize: 7.5, color: COLORS.textSecondary },
-              { text: address ? `${EMOJI.pin} ${address}` : '', fontSize: 7.5, color: COLORS.textSecondary },
-            ],
-            margin: [left, 4, 0, 4],
-          },
-          {
+          ...(phone ? [{
             width: 'auto',
-            text: `Page ${currentPage} of ${pageCount}`,
-            fontSize: 7.5,
-            color: COLORS.textMuted,
-            margin: [0, 4, right, 4],
-          },
+            columns: [
+              { width: 9, ...svgPhone('#111827', 7.2), margin: [0, 1, 3, 0] },
+              { width: 'auto', text: phone, fontSize: 7.2, lineHeight: 1.05, color: COLORS.textPrimary },
+            ],
+            margin: [0, 0, 10, 0],
+          }] : []),
+          ...(email ? [{
+            width: 'auto',
+            columns: [
+              { width: 9, ...svgMail('#111827', 7.2), margin: [0, 1, 3, 0] },
+              { width: 'auto', text: email, fontSize: 7.2, lineHeight: 1.05, color: COLORS.textPrimary },
+            ],
+            margin: [0, 0, 10, 0],
+          }] : []),
+          ...(address ? [{
+            width: '*',
+            columns: [
+              { width: 9, ...svgPin('#111827', 7.2), margin: [0, 1, 3, 0] },
+              { width: '*', text: address, fontSize: 7.2, lineHeight: 1.05, color: COLORS.textPrimary },
+            ],
+          }] : []),
         ],
       },
-
-      {
+      ...(barText ? [{
         table: {
           widths: ['*'],
           body: [[
             {
-              text: branches,
-              fontSize: 8,
-              bold: true,
+              text: barText,
+              fontSize: 8.5,
               color: COLORS.textOnDark,
-              fillColor: COLORS.primary,
               alignment: 'center',
+              fillColor: COLORS.footerBlueBar,
+              border: [false, false, false, false],
             },
           ]],
         },
         layout: {
           defaultBorder: false,
-          paddingLeft: () => 0,
-          paddingRight: () => 0,
-          paddingTop: () => 3,
-          paddingBottom: () => 3,
+          paddingLeft: () => 10,
+          paddingRight: () => 10,
+          paddingTop: () => 4,
+          paddingBottom: () => 5,
         },
-        margin: [0, 0, 0, 0],
-      },
+      }] : []),
     ],
   };
 }

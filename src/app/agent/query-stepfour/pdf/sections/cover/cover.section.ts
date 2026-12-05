@@ -1,103 +1,222 @@
 import type { PdfBuildContext } from '../../quotation-pdf-engine';
 import { COLORS } from '../../theme/colors';
-import { TYPE } from '../../theme/typography';
-import { buildInfoBox } from '../../components/info-box.component';
+import { formatCompactPax } from '../../helpers/formatter';
+import { svgPlane, svgFinishFlag, svgPhone, svgMail, svgGlobe } from '../../theme/icons';
 import { pageBreakMarker } from '../../helpers/page-break';
 
 /**
- * Cover page: hero image, then a dark headline band, then a Trip ID /
- * Consultant info-card row — all in normal document flow, one below the
- * other.
- *
- * PREVIOUSLY this absolutely-positioned the headline text and info-box row
- * over the image at hardcoded y-offsets (e.g. `margin: [0, 210, ...]`),
- * assuming the image would render at a specific height. pdfMake sizes an
- * `image` node from its own aspect ratio when only `width` is given — a
- * destination cover photo can be any shape, so that assumed height was
- * frequently wrong. When it was, the agency-name/headline text landed
- * partway down the photo instead of below it, overlapping whatever the
- * photo itself contained at that point (visible as garbled, illegible
- * text stacked on top of the image in real renders).
- *
- * FIX: give the image a fixed box via `fit` (scales down, preserves aspect
- * ratio, never distorts or overflows) and place every other cover element
- * as normal in-flow content directly after it. Nothing is absolutely
- * positioned, so nothing can ever overlap regardless of the source photo's
- * actual dimensions — this holds for any destination image.
+ * Renders full-bleed Page 1 cover background (`currentPage === 1`) with zero margins:
+ * - Destination poster artwork edge-to-edge (assets/img/covers/frontpage.jpg)
+ * - Dynamic Company logo overlaid over the top logo badge (from Company master)
+ * - Floating white rounded Trip Summary & Consultant card at bottom (above contact bar)
+ * - Dynamic Company contact strip at bottom (MobileNo/AlternateNo, Email, Website from Company master)
  */
-const HERO_WIDTH = 515;
-const HERO_HEIGHT = 300;
-
-export function buildCoverSection(ctx: PdfBuildContext): any[] {
+export function buildCoverBackground(ctx: PdfBuildContext, pageSize: { width: number; height: number }): any {
   const trip = ctx.tripInfo;
   const endDate = computeEndDate(trip);
-  const items: any[] = [];
+  const nights = Number(trip?.NoOfNights) || 0;
+  const days = nights + 1;
+  const compactDuration = `(${nights}N/${days}D)`;
+  const compactPax = formatCompactPax(trip);
+
+  const phone = ctx.companyPhone || '';
+  const email = ctx.companyEmail || '';
+  const website = ctx.companyWebsite || '';
+
+  const elements: any[] = [];
 
   if (ctx.coverImage) {
-    items.push({
+    elements.push({
       image: ctx.coverImage,
-      fit: [HERO_WIDTH, HERO_HEIGHT],
-      alignment: 'center',
-      margin: [0, 0, 0, 0],
+      cover: { width: pageSize.width, height: pageSize.height, align: 'center', valign: 'center' },
+      absolutePosition: { x: 0, y: 0 },
     });
   }
 
-  items.push(buildHeadlineBand(ctx, trip));
-  items.push(buildInfoRow(ctx, trip, endDate));
-  items.push(pageBreakMarker());
-
-  return items;
-}
-
-/**
- * Solid dark band (not overlaid on the photo) carrying the agency name,
- * tagline and destination — guaranteed legible white-on-dark regardless of
- * what the photo above it looks like, and guaranteed not to collide with
- * anything since it's a normal block that follows the image in flow.
- */
-function buildHeadlineBand(ctx: PdfBuildContext, trip: any): any {
-  const content: any[] = [];
-  const name = trip?.AgencyName || ctx.agencyName;
-  if (name) {
-    content.push({ text: name, fontSize: TYPE.h2, bold: true, color: COLORS.textOnDark, alignment: 'center', margin: [0, 0, 0, 8] });
+  // Fallback typography when using a plain photo instead of a pre-designed cover poster
+  if (!ctx.coverIsPoster) {
+    elements.push(
+      {
+        absolutePosition: { x: 0, y: 0 },
+        canvas: [{ type: 'rect', x: 0, y: 0, w: pageSize.width, h: 240, color: '#0F291E', fillOpacity: 0.45 }],
+      },
+      {
+        absolutePosition: { x: 30, y: 95 },
+        width: pageSize.width - 60,
+        stack: [
+          { text: "It's Time to Explore", fontSize: 22, bold: true, color: '#FFFFFF', alignment: 'center' },
+          { text: (trip?.DestinationName || '').toUpperCase(), fontSize: 42, bold: true, color: '#FFFFFF', alignment: 'center', margin: [0, 2, 0, 2] },
+          { text: 'Discover Your Next Adventure', fontSize: 16, italics: true, color: '#FFFFFF', alignment: 'center' },
+        ],
+      },
+    );
   }
-  content.push({ text: "It's Time to Explore", fontSize: 15, alignment: 'center', color: COLORS.accentLight, margin: [0, 0, 0, 2] });
-  content.push({ text: (trip?.DestinationName || '').toUpperCase(), style: 'display', alignment: 'center' });
 
-  return {
-    table: { widths: ['*'], body: [[{ stack: content, margin: [24, 30, 24, 30] }]] },
-    layout: {
-      hLineWidth: () => 0, vLineWidth: () => 0,
-      paddingLeft: () => 0, paddingRight: () => 0, paddingTop: () => 0, paddingBottom: () => 0,
-      fillColor: () => COLORS.bgDark,
+  // Overlay dynamic Company logo pill at top center so Company page logo changes take effect on Page 1 too
+  if (ctx.logoImage) {
+    elements.push(
+      {
+        absolutePosition: { x: (pageSize.width - 186) / 2, y: 12 },
+        canvas: [{ type: 'rect', x: 0, y: 0, w: 186, h: 54, r: 8, color: '#FFFFFF' }],
+      },
+      {
+        absolutePosition: { x: (pageSize.width - 154) / 2, y: 18 },
+        image: ctx.logoImage,
+        fit: [154, 42],
+      },
+    );
+  }
+
+  // Floating white rounded info card above bottom contact strip
+  const cardX = 20;
+  const cardY = 672;
+  const cardW = pageSize.width - 40; // ~555.28pt
+  const cardH = 118;
+  const dividerX = Math.round(cardW * 0.65);
+
+  elements.push(
+    {
+      absolutePosition: { x: cardX, y: cardY },
+      canvas: [
+        {
+          type: 'rect',
+          x: 0,
+          y: 0,
+          w: cardW,
+          h: cardH,
+          r: 8,
+          color: '#FFFFFF',
+          lineColor: '#E2E8F0',
+          lineWidth: 0.75,
+        },
+        {
+          type: 'line',
+          x1: dividerX,
+          y1: 12,
+          x2: dividerX,
+          y2: cardH - 12,
+          lineWidth: 0.75,
+          lineColor: COLORS.border,
+        },
+      ],
     },
-    margin: [0, 0, 0, 0],
-  };
+    {
+      absolutePosition: { x: cardX + 18, y: cardY + 14 },
+      width: cardW - 36,
+      columns: [
+        {
+          width: dividerX - 24,
+          stack: [
+            {
+              text: [
+                { text: 'Trip ID: ', fontSize: 10, color: COLORS.textSecondary },
+                { text: `#${ctx.formatQuotationNo(trip?.QuotationNo)}`, fontSize: 10.5, bold: true, color: COLORS.textPrimary },
+              ],
+              margin: [0, 0, 0, 4],
+            },
+            {
+              text: [
+                { text: `${trip?.ContactName || 'Guest'}`, fontSize: 10, color: COLORS.textPrimary },
+                ...(compactPax ? [{ text: `   \u2022   ${compactPax}`, fontSize: 10, bold: true, color: COLORS.textPrimary }] : []),
+              ],
+              margin: [0, 0, 0, 10],
+            },
+            {
+              columns: [
+                { width: 12, ...svgPlane('#6B7280', 11) },
+                {
+                  width: 155,
+                  canvas: [
+                    {
+                      type: 'line',
+                      x1: 2,
+                      y1: 6,
+                      x2: 150,
+                      y2: 6,
+                      lineWidth: 1,
+                      dash: { length: 1, space: 2.5 },
+                      lineColor: '#9CA3AF',
+                    },
+                  ],
+                },
+                { width: 12, ...svgFinishFlag('#374151', 11) },
+              ],
+              columnGap: 4,
+              margin: [0, 0, 0, 10],
+            },
+            {
+              text: [
+                { text: 'Starts: ', fontSize: 9.5, color: COLORS.textSecondary },
+                { text: ctx.formatDateShort(trip?.StartDate), fontSize: 9.5, bold: true, color: COLORS.textPrimary },
+                { text: '      Ends: ', fontSize: 9.5, color: COLORS.textSecondary },
+                { text: `${ctx.formatDateShort(endDate)} ${compactDuration}`, fontSize: 9.5, bold: true, color: COLORS.textPrimary },
+              ],
+            },
+          ],
+        },
+        {
+          width: '*',
+          stack: [
+            { text: 'Your Holiday Consultant', fontSize: 10, color: COLORS.textSecondary, margin: [0, 2, 0, 8] },
+            { text: trip?.SalesPersonName || '-', fontSize: 11, bold: true, color: COLORS.textPrimary, margin: [0, 0, 0, 3] },
+            ...(ctx.salesPersonPhone
+              ? [{ text: ctx.salesPersonPhone, fontSize: 10, color: COLORS.textPrimary }]
+              : []),
+          ],
+          margin: [18, 0, 0, 0],
+        },
+      ],
+    },
+  );
+
+  // Dynamic Company contact footer strip across bottom edge of Page 1 (overrides any baked-in poster numbers)
+  elements.push(
+    {
+      absolutePosition: { x: 0, y: pageSize.height - 42 },
+      canvas: [{ type: 'rect', x: 0, y: 0, w: pageSize.width, h: 42, color: '#FFFFFF' }],
+    },
+    {
+      absolutePosition: { x: 24, y: pageSize.height - 26 },
+      width: pageSize.width - 48,
+      columns: [
+        ...(phone ? [{
+          width: 'auto',
+          columns: [
+            { width: 9, ...svgPhone('#111827', 8), margin: [0, 1, 4, 0] },
+            { width: 'auto', text: phone, fontSize: 8.5, color: COLORS.textPrimary },
+          ],
+          margin: [0, 0, 18, 0],
+        }] : []),
+        ...(email ? [{
+          width: 'auto',
+          columns: [
+            { width: 9, ...svgMail('#111827', 8), margin: [0, 1, 4, 0] },
+            { width: 'auto', text: email, fontSize: 8.5, color: COLORS.textPrimary },
+          ],
+          margin: [0, 0, 18, 0],
+        }] : []),
+        ...(website ? [{
+          width: '*',
+          columns: [
+            { width: 9, ...svgGlobe('#111827', 8), margin: [0, 1, 4, 0] },
+            { width: '*', text: website, fontSize: 8.5, color: COLORS.textPrimary },
+          ],
+        }] : []),
+      ],
+    },
+  );
+
+  return { stack: elements };
 }
 
-function buildInfoRow(ctx: PdfBuildContext, trip: any, endDate: Date | null): any {
-  return {
-    columns: [
-      { width: '55%', ...buildInfoBox(tripInfoField(ctx, endDate)) },
-      { width: '45%', ...buildInfoBox({ label: 'Your Holiday Consultant', value: trip?.SalesPersonName || '-' }) },
-    ],
-    columnGap: 12,
-    margin: [0, 24, 0, 0],
-  };
-}
-
-function tripInfoField(ctx: PdfBuildContext, endDate: Date | null) {
-  const trip = ctx.tripInfo;
-  return {
-    label: 'Trip ID',
-    value: `#${ctx.formatQuotationNo(trip?.QuotationNo)}`,
-    helper: `${trip?.ContactName || 'Guest'}  \u2022  ${ctx.formatDateShort(trip?.StartDate)} \u2013 ${ctx.formatDateShort(endDate)} (${ctx.durationLabel})`,
-  };
+export function buildCoverSection(_ctx: PdfBuildContext): any[] {
+  return [pageBreakMarker()];
 }
 
 function computeEndDate(trip: any): Date | null {
   if (!trip?.StartDate) return null;
   const d = new Date(trip.StartDate);
-  d.setDate(d.getDate() + Number(trip?.NoOfNights || 0));
+  if (isNaN(d.getTime())) return null;
+  d.setDate(d.getDate() + (Number(trip?.NoOfNights) || 0));
   return d;
 }

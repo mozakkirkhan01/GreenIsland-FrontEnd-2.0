@@ -1,37 +1,107 @@
 import type { PdfBuildContext } from '../../quotation-pdf-engine';
-import { buildSectionTitle } from '../../components/section-title.component';
-import { buildDataTable } from '../../helpers/table-builder';
-import { forcePageBreakBefore } from '../../helpers/page-break';
+import { buildSectionBanner } from '../../components/section-title.component';
+import { transportGridLayout } from '../../helpers/layout';
+import { formatTransportShortDate, formatActivityEntriesPax } from '../../helpers/formatter';
+import { COLORS } from '../../theme/colors';
 
-/** Day-wise transport/transfer services (vehicles) — deliberately unaware of
- *  the activities section; both read from the same daySlots but render
- *  independently per the architecture's "no section knows about another" rule. */
 export function buildTransportSection(ctx: PdfBuildContext): any[] {
   if (ctx.removeTransportActivities) return [];
 
-  const days = ctx.daySlots.filter((d: any) => ctx.servicesForDay(d.dayNumber).length);
+  const days = ctx.daySlots.filter(
+    (d: any) => ctx.servicesForDay(d.dayNumber).length > 0 || ctx.activityGroupsForDay(d.dayNumber).length > 0,
+  );
   if (!days.length) return [];
 
-  const rows: any[][] = [];
+  const body: any[][] = [
+    [
+      { text: 'Day', fontSize: 9.5, bold: true, color: COLORS.textPrimary },
+      { text: 'Service', fontSize: 9.5, bold: true, color: COLORS.textPrimary },
+      { text: '', fontSize: 9.5, bold: true, color: COLORS.textPrimary },
+    ],
+  ];
+
   for (const day of days) {
     const services = ctx.servicesForDay(day.dayNumber);
-    services.forEach((svc: any, idx: number) => {
-      rows.push([
-        idx === 0 ? { text: [`${day.dayNumber}${ctx.ordinal(day.dayNumber)} Day\n`, { text: day.shortDate, style: 'small' }], rowSpan: services.length } : {},
-        `${ctx.serviceTitle(svc)}\n${ctx.serviceSubtitle(svc)}`,
-        [svc.VehicleTypeName, ctx.serviceBreakdown(svc)].filter(Boolean).join('\n'),
+    const groups = ctx.activityGroupsForDay(day.dayNumber);
+
+    const dayLines: Array<{ serviceCell: any; detailCell: any }> = [];
+
+    for (const svc of services) {
+      if (Number(svc.ServiceType) === 1) {
+        const qty = Number(svc.Qty) || 1;
+        const vehicleLabel = svc.VehicleTypeName ? `${qty}-${svc.VehicleTypeName}` : '';
+        dayLines.push({
+          serviceCell: {
+            text: svc.IteneraryServiceName || svc.LocationName || ctx.serviceTitle(svc),
+            fontSize: 9.5,
+            color: COLORS.textPrimary,
+            lineHeight: 1.3,
+          },
+          detailCell: { text: vehicleLabel, fontSize: 9.5, color: COLORS.textPrimary },
+        });
+      } else {
+        const svcDetail = ctx.serviceDetail ? ctx.serviceDetail(svc) : '';
+        dayLines.push({
+          serviceCell: {
+            text: svc.LocationName || svc.ActivityServiceName || ctx.serviceTitle(svc),
+            fontSize: 9.5,
+            color: COLORS.textPrimary,
+          },
+          detailCell: {
+            stack: [
+              { text: svc.ActivityServiceName || ctx.serviceSubtitle(svc), fontSize: 9.5, color: COLORS.textPrimary },
+              ...(svcDetail ? [{ text: svcDetail, fontSize: 9, color: COLORS.textSecondary, margin: [0, 2, 0, 0] }] : []),
+            ],
+          },
+        });
+      }
+    }
+
+    for (const group of groups) {
+      const paxText = formatActivityEntriesPax(group.entries);
+      dayLines.push({
+        serviceCell: {
+          text: group.LocationName || group.ActivityServiceName || ctx.activityGroupTitle(group),
+          fontSize: 9.5,
+          color: COLORS.textPrimary,
+        },
+        detailCell: {
+          stack: [
+            { text: group.ActivityServiceName || ctx.activityGroupTitle(group), fontSize: 9.5, color: COLORS.textPrimary },
+            ...(paxText ? [{ text: paxText, fontSize: 9, color: COLORS.textPrimary, margin: [0, 2, 0, 0] }] : []),
+          ],
+        },
+      });
+    }
+
+    const dayLabelCell = {
+      rowSpan: dayLines.length,
+      stack: [
+        { text: `${day.dayNumber}${ctx.ordinal(day.dayNumber)} Day`, fontSize: 9.5, bold: true, color: COLORS.textPrimary },
+        { text: formatTransportShortDate(day.date), fontSize: 8, color: COLORS.textSecondary, margin: [0, 2, 0, 0] },
+      ],
+    };
+
+    dayLines.forEach((line, idx) => {
+      body.push([
+        idx === 0 ? dayLabelCell : {},
+        line.serviceCell,
+        line.detailCell,
       ]);
     });
   }
 
   return [
-    // Fresh page: this always followed straight on from Hotels &
-    // Accommodation with no break, which could land mid-table on whatever
-    // page the last hotel card happened to end on.
-    forcePageBreakBefore(buildSectionTitle('Transportation', 'Vehicles and transfers arranged for each day')),
-    buildDataTable(
-      [{ header: 'Day', width: 70 }, { header: 'Service', width: '*' }, { header: 'Details', width: 130 }],
-      rows,
-    ),
+    buildSectionBanner('Transportation and Activities'),
+    {
+      table: {
+        headerRows: 1,
+        widths: [74, '*', 155],
+        body,
+        dontBreakRows: true,
+      },
+      layout: transportGridLayout,
+      margin: [0, 0, 0, 16],
+    },
   ];
 }

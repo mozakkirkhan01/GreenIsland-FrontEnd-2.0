@@ -20,9 +20,14 @@ import { LocalService } from '../../utils/local.service';
 import { CanComponentDeactivate } from '../../guards/can-deactivate-guard';
 import { TripStatus, GuestType } from '../../utils/enum';
 import { LoadDataService } from '../../utils/load-data.service';
-import { forkJoin } from 'rxjs';
+import { firstValueFrom, forkJoin } from 'rxjs';
 
-(pdfMake as any).vfs = (pdfFonts as any).pdfMake ? (pdfFonts as any).pdfMake.vfs : (pdfFonts as any).vfs;
+const vfsData = (pdfFonts as any)?.pdfMake?.vfs ?? (pdfFonts as any)?.vfs ?? pdfFonts;
+if (typeof (pdfMake as any).addVirtualFileSystem === 'function' && vfsData) {
+  (pdfMake as any).addVirtualFileSystem(vfsData);
+} else {
+  (pdfMake as any).vfs = vfsData;
+}
 
 type MoneySource = { TotalPrice?: number; FinalPrice?: number; SellingPrice?: number; CostPrice?: number };
 
@@ -78,6 +83,8 @@ export class QueryStepfour implements OnInit, CanComponentDeactivate {
   exclusions = signal<any[]>([]);        // destination-level defaults (InclusionExclusion/ExclusionList)
   terms = signal<any[]>([]);
   emailGreetingHtml = signal<string>('');
+  companyProfile = signal<any | null>(null);
+  salesPersonPhone = signal<string>('');
 
   // ── Quote-specific Inclusions/Exclusions ─────────────────────────
   // Backed by the real QuoteInclusion/QuoteExclusion tables + the
@@ -268,6 +275,7 @@ export class QueryStepfour implements OnInit, CanComponentDeactivate {
     this.QuoteId = Number(this.route.snapshot.queryParamMap.get('quoteId')) || 0;
     this.loadPreview();
     this.loadEmailGreetingTemplate();
+    void this.ensurePdfBrandingMetadata();
   }
 
   canDeactivate(): boolean {
@@ -2815,26 +2823,77 @@ xmlns="http://www.w3.org/TR/REC-html40">
   private readonly pdfImages = new PdfImageLoader();
   private readonly pdfBuilder = new QuotationPdfEngine();
 
-  /**
-   * Reads the agency's own contact details off TripInfo defensively — the
-   * backend DTO shape (`tripInfo()` is typed `any`) may expose these under
-   * any of a few likely key names depending on the API version. Returns
-   * `undefined` (never a hardcoded fallback) when nothing is present, so
-   * the PDF engine's own theme default is the only fallback in play.
-   */
-  private firstNonEmpty(source: any, keys: string[]): string | undefined {
-    for (const key of keys) {
-      const value = source?.[key];
-      if (typeof value === 'string' && value.trim()) return value.trim();
+  private formatCompanyAddress(c: any): string {
+    if (!c) return '';
+    const addr = (c.CompanyAddress || '').trim();
+    if (!addr) {
+      return [c.CityName, c.StateName, c.PinCode].filter(Boolean).join(', ');
     }
-    return undefined;
+    const parts = [addr];
+    if (c.PinCode && !addr.includes(String(c.PinCode).trim())) {
+      parts.push(String(c.PinCode).trim());
+    }
+    return parts.join(' - ');
+  }
+
+  private formatCompanyPhones(c: any): string {
+    if (!c) return '';
+    return [c.MobileNo, c.AlternateNo]
+      .map(v => (v != null ? String(v).trim() : ''))
+      .filter(Boolean)
+      .join(' | ');
+  }
+
+  private async ensurePdfBrandingMetadata(): Promise<void> {
+    if (!this.companyProfile()) {
+      try {
+        const compRes: any = await firstValueFrom(this.service.getCompanyList(this.enc({ Status: 1 })));
+        let list: any[] = compRes?.CompanyList ?? [];
+        if (!list.length) {
+          const allRes: any = await firstValueFrom(this.service.getCompanyList(this.enc({})));
+          list = allRes?.CompanyList ?? [];
+        }
+        if (list[0]) this.companyProfile.set(list[0]);
+      } catch (err) {
+        console.warn('getCompanyList failed:', err);
+      }
+    }
+
+    const assignedLoginId = Number(this.tripInfo()?.AssignedToLoginId) || 0;
+    if (assignedLoginId && !this.salesPersonPhone()) {
+      try {
+        const staffRes: any = await firstValueFrom(this.service.getStaffList(this.enc({ Status: 1 })));
+        const matched = (staffRes?.StaffList ?? []).find(
+          (s: any) => Number(s.StaffLoginId) === assignedLoginId
+        );
+        if (matched?.MobileNo) {
+          const clean = String(matched.MobileNo).trim();
+          this.salesPersonPhone.set(clean.startsWith('+') ? clean : `+91-${clean}`);
+        }
+      } catch (err) {
+        console.warn('getStaffList failed:', err);
+      }
+    }
   }
 
   async downloadPdf(): Promise<void> {
     this.pdfLoading.set(true);
     try {
-      const coverImage = await this.pdfImages.loadCoverImage(this.tripInfo()?.DestinationName);
-      const logoImage = await this.pdfImages.loadLogo();
+      await this.ensurePdfBrandingMetadata();
+      const company = this.companyProfile();
+
+      const [cover, logoImage] = await Promise.all([
+        this.pdfImages.loadCover(this.tripInfo()?.DestinationName),
+        this.pdfImages.loadCompanyLogo(ConstantData.getBaseUrl(), company?.LogoPNG, company?.Logo),
+      ]);
+
+      const companyName = (company?.CompanyName || '').trim();
+      const companyShortName = (company?.ShortName || companyName || '').trim();
+      const companyPhone = this.formatCompanyPhones(company);
+      const companyEmail = (company?.Email || '').trim();
+      const companyWebsite = (company?.Website || '').trim();
+      const companyAddress = this.formatCompanyAddress(company);
+
       const docDefinition = this.pdfBuilder.build({
         tripInfo: this.tripInfo(),
         quoteHeader: this.quoteHeader(),
@@ -2850,6 +2909,8 @@ xmlns="http://www.w3.org/TR/REC-html40">
         serviceTitle: (s: any) => this.serviceTitle(s),
         serviceSubtitle: (s: any) => this.serviceSubtitle(s),
         serviceBreakdown: (s: any) => this.serviceBreakdown(s),
+        serviceDetail: (s: any) => this.serviceDetail(s),
+        paxSummary: (row: any) => this.paxSummary(row),
         daySchedule: (d: number) => this.daySchedule(d),
         rawDaySchedule: (d: number) => this.rawDayScheduleHtml(d),
         inclusions: this.effectiveInclusions(),
@@ -2879,17 +2940,19 @@ xmlns="http://www.w3.org/TR/REC-html40">
         removeItinerary: this.removeItinerary(),
         removeTerms: this.removeTerms(),
         hideTotalPrice: this.hideTotalPrice(),
-        coverImage,
+        coverImage: cover.dataUrl,
+        coverIsPoster: cover.isFullPoster,
         logoImage,
         sanitizeHtml: (html: string) => this.sanitizer.sanitize(SecurityContext.HTML, html) || '',
-        // Dynamic agency branding for the footer/back-cover — read from
-        // whatever TripInfo actually exposes, with no agency hardcoded here.
-        // Falls through to QuotationPdfEngine's theme default only when the
-        // API genuinely has nothing for that field.
-        agencyPhone: this.firstNonEmpty(this.tripInfo(), ['AgencyPhone', 'AgencyContactNumber', 'CompanyPhone']),
-        agencyEmail: this.firstNonEmpty(this.tripInfo(), ['AgencyEmail', 'CompanyEmail']),
-        agencyWebsite: this.firstNonEmpty(this.tripInfo(), ['AgencyWebsite', 'CompanyWebsite']),
-        agencyAddress: this.firstNonEmpty(this.tripInfo(), ['AgencyAddress', 'CompanyAddress', 'HeadOfficeAddress']),
+        salesPersonPhone: this.salesPersonPhone(),
+        companyName,
+        companyShortName,
+        companyPhone,
+        companyEmail,
+        companyWebsite,
+        companyAddress,
+        companyCity: (company?.CityName || '').trim(),
+        companyState: (company?.StateName || '').trim(),
       });
       pdfMake.createPdf(docDefinition).download(
         `Quotation-${this.formatQuotationNo(this.tripInfo()?.QuotationNo)}.pdf`

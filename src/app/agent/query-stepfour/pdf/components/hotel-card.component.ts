@@ -1,111 +1,112 @@
 import { COLORS } from '../theme/colors';
-import { EMOJI } from '../theme/icons';
-import { SPACING } from '../theme/spacing';
-import { elevatedCardLayout, inset } from '../helpers/layout';
-import { buildChipRow } from './chip.component';
+import { borderedBoxLayout } from '../helpers/layout';
+import { buildStarRatingSvgRow } from '../theme/icons';
 
 export interface HotelCardData {
-  nightLabel: string;        // e.g. "1st Night at Port Blair" or "2nd 3rd Nights at Havelock"
-  checkInDate: string;       // e.g. "Check-in on 11th July"
-  checkOutDate?: string;     // e.g. "Check-out on 12th July"
+  nightOrdinals: string[];   // e.g. ["1st", "2nd", "3rd"]
+  locationName: string;      // e.g. "Havelock"
+  checkInDate: string;       // e.g. "Check-in on 5th October"
   hotelName: string;
-  locationName?: string;
-  categoryName?: string;
-  starRating?: number;
-  roomsText: string;         // e.g. "20 Deluxe Room"
-  paxText: string;           // e.g. "40 Pax"
-  mealPlanText: string;      // e.g. "Dinner + Breakfast + Lunch"
-  specialInclusion?: string;
+  starRating: number;
+  categoryLabel?: string;
+  roomsText: string;         // e.g. "1 Garden Facing Room"
+  paxText: string;           // e.g. "2 Pax + 1 Child with Extra Bed/Mattress"
+  mealPlanText: string;      // e.g. "Breakfast"
   similarHotels?: string[];
 }
 
-/** A single labeled field in the hotel card's detail grid (Check In / Check
- *  Out / Meal / Room / Guests) — icon + label stacked over the value. */
-function detailField(icon: string, label: string, value: string): any {
+function buildNightPill(ord: string): any {
   return {
-    stack: [
-      { text: `${icon}  ${label.toUpperCase()}`, fontSize: 7.5, bold: true, color: COLORS.textMuted, margin: [0, 0, 0, 2] },
-      { text: value || '\u2014', fontSize: 9.5, bold: true, color: COLORS.textPrimary },
-    ],
+    width: 'auto',
+    table: {
+      widths: ['auto'],
+      body: [[
+        {
+          text: ord,
+          fontSize: 10,
+          bold: true,
+          color: COLORS.badgeText,
+        },
+      ]],
+    },
+    layout: {
+      hLineWidth: () => 0.75,
+      vLineWidth: () => 0.75,
+      hLineColor: () => COLORS.badgeBorder,
+      vLineColor: () => COLORS.badgeBorder,
+      fillColor: () => COLORS.badgeBg,
+      paddingLeft: () => 6,
+      paddingRight: () => 6,
+      paddingTop: () => 2,
+      paddingBottom: () => 2,
+    },
   };
 }
 
-function hairline(): any {
-  return {
-    canvas: [{ type: 'line', x1: 0, y1: 0, x2: 475, y2: 0, lineWidth: 0.5, lineColor: COLORS.border }],
-    margin: [0, 8, 0, 8],
-  };
-}
-
-/**
- * Renders a hotel as a self-contained "brochure" card rather than a table
- * row: a tinted header strip (icon, night badge, name, stars, location),
- * a divider, a detail grid, and optional special-inclusion / similar-hotel
- * callouts — matching the card mock-up in the design review rather than
- * the previous plain stacked-rows layout.
- */
 export function buildHotelCard(data: HotelCardData): any {
-  const starsStr = data.starRating
-    ? '\u2605'.repeat(data.starRating) + '\u2606'.repeat(Math.max(0, 5 - data.starRating))
-    : (data.categoryName || '');
+  const nightsWord = data.nightOrdinals.length > 1 ? 'Nights' : 'Night';
 
-  const headerStack: any[] = [
+  const topHeaderCols = [
+    ...data.nightOrdinals.map(ord => buildNightPill(ord)),
     {
-      columns: [
-        {
-          width: '*',
-          text: [
-            { text: `${EMOJI.hotel}  `, fontSize: 13 },
-            { text: data.hotelName.toUpperCase(), fontSize: 13, bold: true, color: COLORS.primaryDark },
-          ],
-        },
-        {
-          width: 'auto',
-          table: { widths: ['auto'], body: [[{ text: data.nightLabel, fontSize: 8, bold: true, color: COLORS.badgeText, fillColor: COLORS.badgeBg }]] },
-          layout: { defaultBorder: false, paddingLeft: () => 8, paddingRight: () => 8, paddingTop: () => 3, paddingBottom: () => 3 },
-        },
+      width: '*',
+      text: [
+        { text: `${nightsWord} at `, fontSize: 10.5, color: COLORS.textPrimary },
+        { text: data.locationName || '', fontSize: 11, bold: true, color: COLORS.textPrimary },
       ],
+      margin: [2, 2, 0, 0],
     },
   ];
 
-  if (starsStr) headerStack.push({ text: starsStr, fontSize: 9, color: COLORS.starColor, margin: [0, 3, 0, 0] });
-  if (data.locationName) {
-    headerStack.push({ text: `${EMOJI.pin}  ${data.locationName}`, fontSize: 8.5, color: COLORS.textSecondary, margin: [0, 3, 0, 0] });
+  const cardBody: any[] = [
+    { columns: topHeaderCols, columnGap: 5, margin: [0, 0, 0, 4] },
+    { text: data.checkInDate, fontSize: 8.5, color: COLORS.textSecondary, margin: [0, 0, 0, 8] },
+    { text: data.hotelName, fontSize: 12.5, bold: true, color: COLORS.primary, margin: [0, 0, 0, 3] },
+  ];
+
+  if (data.starRating > 0) {
+    cardBody.push({ ...buildStarRatingSvgRow(data.starRating, 5, 10), margin: [0, 0, 0, 10] });
+  } else if (data.categoryLabel) {
+    cardBody.push({ text: data.categoryLabel, fontSize: 8.5, color: COLORS.textSecondary, margin: [0, 0, 0, 8] });
+  } else {
+    cardBody.push({ text: '', margin: [0, 0, 0, 4] });
   }
 
-  const detailGrid = {
+  cardBody.push({
     columns: [
-      detailField(EMOJI.calendar, 'Check In', data.checkInDate),
-      ...(data.checkOutDate ? [detailField(EMOJI.calendar, 'Check Out', data.checkOutDate)] : []),
-      detailField(EMOJI.meal, 'Meal', data.mealPlanText),
-      detailField(EMOJI.bed, 'Room', data.roomsText),
-      detailField(EMOJI.guests, 'Guests', data.paxText),
+      {
+        width: '50%',
+        stack: [
+          { text: 'ROOMS', fontSize: 7.5, color: COLORS.textMuted, margin: [0, 0, 0, 3] },
+          { text: data.roomsText || '-', fontSize: 9.5, bold: true, color: COLORS.textPrimary, margin: [0, 0, 0, 2] },
+          ...(data.paxText ? [{ text: data.paxText, fontSize: 8.5, color: COLORS.textSecondary }] : []),
+        ],
+      },
+      {
+        width: '50%',
+        stack: [
+          { text: 'MEAL PLAN', fontSize: 7.5, color: COLORS.textMuted, margin: [0, 0, 0, 3] },
+          { text: data.mealPlanText || '-', fontSize: 9.5, bold: true, color: COLORS.textPrimary },
+        ],
+      },
     ],
-    columnGap: SPACING.sm,
-  };
-
-  const body: any[] = [...headerStack, hairline(), detailGrid];
-
-  if (data.specialInclusion) {
-    body.push(hairline(), {
-      text: [
-        { text: `${EMOJI.sparkle}  `, fontSize: 9 },
-        { text: 'SPECIAL INCLUSION  ', fontSize: 7.5, bold: true, color: COLORS.accent },
-        { text: data.specialInclusion, fontSize: 9, color: COLORS.textPrimary },
-      ],
-    });
-  }
+    columnGap: 16,
+  });
 
   if (data.similarHotels?.length) {
-    body.push(hairline(), { text: 'SIMILAR HOTELS', fontSize: 7.5, bold: true, color: COLORS.textMuted, margin: [0, 0, 0, 4] }, buildChipRow(data.similarHotels));
+    cardBody.push(
+      { text: 'Similar Options', fontSize: 9.5, bold: true, color: COLORS.primary, margin: [0, 12, 0, 3] },
+      { text: data.similarHotels.join(' / '), fontSize: 10, bold: true, color: COLORS.textPrimary },
+    );
   }
 
-  const card = {
-    table: { widths: ['*'], body: [[{ stack: body, margin: [SPACING.lg, SPACING.md, SPACING.lg, SPACING.md] }]] },
-    layout: elevatedCardLayout,
+  return {
+    table: {
+      widths: ['*'],
+      body: [[{ stack: cardBody, margin: [14, 12, 14, 12] }]],
+    },
+    layout: borderedBoxLayout,
     unbreakable: true,
-    margin: [0, 0, 0, SPACING.lg],
+    margin: [0, 0, 0, 14],
   };
-
-  return inset(card, 96);
 }

@@ -1,41 +1,67 @@
-/**
- * Loads images pdfmake can embed (pdfmake requires a base64 data URL, not a
- * plain path — passing a URL string directly renders a blank box).
- *
- * COVER IMAGE — "determine automatically, no hardcoded filenames":
- * A browser has no filesystem access, so there is no way to "scan" the
- * assets folder at runtime. What IS achievable without inventing data is a
- * naming CONVENTION: slugify(DestinationName) -> assets/img/covers/{slug}.jpg.
- * If that file 404s, falls back to assets/img/covers/default.jpg. This means
- * whoever adds a new destination must name its cover image to match the
- * slug — that's a real constraint, not a limitation of this code.
- *
- * If you'd rather not depend on a filename convention at all, add a
- * CoverImageUrl (or CoverImageFileName) field to Destination /
- * TripInfoModel on the backend and change loadCoverImage to use that
- * directly instead of slugifying the name.
- */
+export interface LoadedCoverImage {
+  dataUrl: string | null;
+  /** True when the loaded image already includes full-bleed cover artwork (e.g. frontpage.jpg). */
+  isFullPoster: boolean;
+}
+
 export class PdfImageLoader {
   private readonly coverBasePath = 'assets/img/covers';
-  private readonly logoPath = 'assets/img/logo.png';
   private cache = new Map<string, string | null>();
 
   async loadCoverImage(destinationName: string | null | undefined): Promise<string | null> {
-    const slug = this.slugify(destinationName || '');
-    const candidates = slug
-      ? [`${this.coverBasePath}/${slug}.jpg`, `${this.coverBasePath}/${slug}.png`]
-      : [];
-    candidates.push(`${this.coverBasePath}/default.jpg`, `${this.coverBasePath}/default.png`);
+    const res = await this.loadCover(destinationName);
+    return res.dataUrl;
+  }
 
-    for (const path of candidates) {
+  async loadCover(destinationName: string | null | undefined): Promise<LoadedCoverImage> {
+    const slug = this.slugify(destinationName || '');
+    const posterCandidates: string[] = [];
+
+    if (slug) {
+      posterCandidates.push(
+        `${this.coverBasePath}/${slug}-poster.jpg`,
+        `${this.coverBasePath}/${slug}-poster.png`,
+        `${this.coverBasePath}/${slug}.jpg`,
+        `${this.coverBasePath}/${slug}.png`,
+      );
+    }
+    if (!slug || slug.includes('andaman')) {
+      posterCandidates.push(`${this.coverBasePath}/frontpage.jpg`, `${this.coverBasePath}/frontpage.png`);
+    }
+
+    for (const path of posterCandidates) {
       const dataUrl = await this.tryLoad(path);
+      if (dataUrl) return { dataUrl, isFullPoster: true };
+    }
+
+    for (const path of [`${this.coverBasePath}/frontpage.jpg`, `${this.coverBasePath}/default.jpg`, `${this.coverBasePath}/default.png`]) {
+      const dataUrl = await this.tryLoad(path);
+      if (dataUrl) return { dataUrl, isFullPoster: true };
+    }
+
+    return { dataUrl: null, isFullPoster: false };
+  }
+
+  /**
+   * Loads the active company logo configured on the Company page (/admin/company) first,
+   * falling back to bundled local assets if remote fetch fails (e.g. static CORS).
+   */
+  async loadCompanyLogo(baseUrl: string, logoPngPath?: string | null, logoPath?: string | null): Promise<string | null> {
+    const cleanBase = (baseUrl || '').replace(/\/+$/, '');
+    const remoteUrls = [logoPngPath, logoPath]
+      .map(p => (p || '').trim())
+      .filter(Boolean)
+      .map(p => (/^https?:\/\//i.test(p) ? p : `${cleanBase}/${p.replace(/^\/+/, '')}`));
+
+    for (const url of [...remoteUrls, 'assets/img/greenlogo.png', 'assets/img/greenlogosize.png']) {
+      const dataUrl = await this.tryLoad(url);
       if (dataUrl) return dataUrl;
     }
-    return null; // caller must handle a missing cover gracefully — never fabricate a placeholder photo
+    return null;
   }
 
   async loadLogo(): Promise<string | null> {
-    return this.tryLoad(this.logoPath);
+    return this.loadCompanyLogo('');
   }
 
   private async tryLoad(path: string): Promise<string | null> {

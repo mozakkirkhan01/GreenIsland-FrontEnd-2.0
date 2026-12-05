@@ -17,7 +17,7 @@
  */
 
 const HEADING_SIZES: Record<string, number> = {
-  H1: 20, H2: 17, H3: 14, H4: 12, H5: 11, H6: 10,
+  H1: 14, H2: 11.5, H3: 10.5, H4: 10, H5: 9.5, H6: 9,
 };
 
 export function sanitizeQuillHtml(raw: string | null | undefined, sanitizerFn: (html: string) => string | null): string {
@@ -56,20 +56,30 @@ function convertBlock(node: ChildNode): any | null {
     case 'P': {
       const runs = convertInline(el, undefined, blockStyle);
       if (!runs.length) return null;
-      return { text: runs, margin: [0, 0, 0, 6], alignment: alignmentOf(el) };
+      return { text: runs, margin: [0, 0, 0, 5], alignment: alignmentOf(el) };
     }
     case 'H1': case 'H2': case 'H3': case 'H4': case 'H5': case 'H6': {
       const runs = convertInline(el, undefined, blockStyle);
-      return { text: runs, fontSize: HEADING_SIZES[tag], bold: true, margin: [0, 8, 0, 4], alignment: alignmentOf(el) };
+      if (!runs.length) return null;
+      return { text: runs, fontSize: HEADING_SIZES[tag], bold: true, margin: [0, 6, 0, 5], alignment: alignmentOf(el) };
     }
     case 'BLOCKQUOTE': {
       const runs = convertInline(el, undefined, blockStyle);
       return { text: runs, italics: true, margin: [16, 4, 0, 4], color: '#64748b' };
     }
     case 'UL':
-      return { ul: Array.from(el.children).map(li => convertListItem(li as HTMLElement, blockStyle)) };
-    case 'OL':
-      return { ol: Array.from(el.children).map(li => convertListItem(li as HTMLElement, blockStyle)) };
+      return {
+        ul: Array.from(el.children).map(li => convertListItem(li as HTMLElement, blockStyle)),
+        margin: [0, 0, 0, 6],
+      };
+    case 'OL': {
+      const items = Array.from(el.children);
+      const isQuillBullet = items.some(li => li.getAttribute('data-list') === 'bullet');
+      const mapped = items.map(li => convertListItem(li as HTMLElement, blockStyle));
+      return isQuillBullet
+        ? { ul: mapped, margin: [0, 0, 0, 6] }
+        : { ol: mapped, margin: [0, 0, 0, 6] };
+    }
     case 'DIV': {
       // Quill sometimes wraps blocks in plain <div> — recurse into children as separate blocks
       const children = Array.from(el.childNodes).map(convertBlock).filter(Boolean);
@@ -93,7 +103,7 @@ function convertListItem(li: HTMLElement, parentStyle: Record<string, any> = {})
   const nestedList = li.querySelector(':scope > ul, :scope > ol');
   const runs = convertInline(li, nestedList || undefined, parentStyle);
 
-  const item: any = { text: runs, margin: indent ? [indent, 0, 0, 0] : undefined };
+  const item: any = { text: runs, margin: [indent, 0, 0, 4] };
   if (nestedList) {
     const nestedTag = nestedList.tagName;
     const nestedItems = Array.from(nestedList.children).map(c => convertListItem(c as HTMLElement, parentStyle));
@@ -116,8 +126,14 @@ function parseInlineStyle(el: HTMLElement): Record<string, any> {
   const inlineStyle = el.getAttribute('style') || '';
   const colorMatch = inlineStyle.match(/(?:^|;)\s*color\s*:\s*([^;]+)/i);
   const bgMatch = inlineStyle.match(/(?:^|;)\s*background(?:-color)?\s*:\s*([^;]+)/i);
-  if (colorMatch) style["color"] = normalizeCssColor(colorMatch[1].trim());
-  if (bgMatch) style["background"] = normalizeCssColor(bgMatch[1].trim());
+  if (colorMatch) style['color'] = normalizeCssColor(colorMatch[1].trim());
+  if (bgMatch) {
+    const bgHex = normalizeCssColor(bgMatch[1].trim());
+    // Skip white backgrounds from rich-text paste so diagonal watermarks show cleanly through text
+    if (bgHex.toLowerCase() !== '#ffffff' && bgHex.toLowerCase() !== 'white' && bgHex.toLowerCase() !== 'transparent') {
+      style['background'] = bgHex;
+    }
+  }
   return style;
 }
 
@@ -152,7 +168,12 @@ function appendInline(node: ChildNode, style: Record<string, any>, out: any[]): 
       const colorMatch = inlineStyle.match(/(?:^|;)\s*color\s*:\s*([^;]+)/i);
       const bgMatch = inlineStyle.match(/(?:^|;)\s*background(?:-color)?\s*:\s*([^;]+)/i);
       if (colorMatch) nextStyle['color'] = normalizeCssColor(colorMatch[1].trim());
-      if (bgMatch) nextStyle['background'] = normalizeCssColor(bgMatch[1].trim());
+      if (bgMatch) {
+        const bgHex = normalizeCssColor(bgMatch[1].trim());
+        if (bgHex.toLowerCase() !== '#ffffff' && bgHex.toLowerCase() !== 'white' && bgHex.toLowerCase() !== 'transparent') {
+          nextStyle['background'] = bgHex;
+        }
+      }
       break;
     }
   }

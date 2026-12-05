@@ -1,72 +1,133 @@
 import { COLORS } from '../theme/colors';
-import { PAGE_MARGINS } from '../theme/spacing';
-import { THEME_CONFIG, ThemeConfig } from '../theme/theme.config';
-import { truncate } from '../helpers/formatter';
+import { ThemeConfig } from '../theme/theme.config';
+import { svgGlobe } from '../theme/icons';
 
 export interface HeaderData {
-  agencyName: string;
+  shortName: string;
   logoImage: string | null;
-  quotationLabel: string; // "Trip# 4001393"
-  destinationName?: string;
   website?: string;
-  /** Optional per-render theme (agency branding). Falls back to THEME_CONFIG. */
   theme?: ThemeConfig;
 }
 
-/**
- * Full-width green branded top strip on content pages (2+), matching the
- * reference brochure's solid teal/green header band: logo + agency name on
- * the left, website pill on the right, all on a filled color bar rather
- * than plain white with a thin rule underneath.
- */
 export function buildHeader(data: HeaderData, currentPage: number): any {
-  if (currentPage === 1) return null; // Cover page has its own full-bleed hero layout
-  const theme = data.theme || THEME_CONFIG;
-  const [left, , right] = PAGE_MARGINS;
-  const webUrl = data.website || theme.agency.website;
+  if (currentPage === 1) return null; // Page 1 cover has full-bleed hero layout
 
-  return {
-    margin: [0, 0, 0, 0],
-    table: {
-      widths: ['*', 'auto'],
-      body: [
-        [
-          {
-            columns: [
-              data.logoImage
-                ? { image: data.logoImage, width: 22, margin: [left, 7, 6, 7] }
-                : { text: '', width: 0 },
-              {
-                // BUG FIX: this previously ignored `data.agencyName` entirely
-                // and always printed the THEME_CONFIG default ("GREEN
-                // ISLAND"), even for a quote belonging to a different agency.
-                // Full legal names ("DREAM LEISURE DESTINATIONS (INDIA) Pvt.
-                // Ltd. (DREAM LEISURE)") are too long for this compact bar,
-                // so truncate — the full name still appears on the cover and
-                // summary sections.
-                text: truncate((data.agencyName || theme.agency.shortName || theme.agency.name).toUpperCase(), 34),
-                fontSize: 14,
-                bold: true,
-                color: COLORS.textOnDark,
-                margin: [data.logoImage ? 0 : left, 9, 0, 0],
-              },
-            ],
-            fillColor: COLORS.primary,
-            border: [false, false, false, false],
-          },
-          {
-            text: webUrl ? `${webUrl}` : '',
-            fontSize: 8.5,
-            bold: true,
-            color: COLORS.textOnDark,
-            alignment: 'right',
-            margin: [0, 10, right, 0],
-            fillColor: COLORS.primary,
-            border: [false, false, false, false],
-          },
-        ],
+  const brandTitle = (data.shortName || '').toUpperCase();
+  const webUrl = data.website || '';
+
+  // A4 width = 595.28pt. White logo backing + chevron green center ribbon + lime trim + right blue wing.
+  const ribbonCanvas: any[] = [
+    {
+      type: 'polyline',
+      closePath: true,
+      points: [
+        { x: 0, y: 0 },
+        { x: 140, y: 0 },
+        { x: 162, y: 21 },
+        { x: 140, y: 41 },
+        { x: 0, y: 41 },
       ],
+      color: '#FFFFFF',
     },
-    layout: { defaultBorder: false, paddingLeft: () => 0, paddingRight: () => 0, paddingTop: () => 0, paddingBottom: () => 0 },
-  };
+    {
+      type: 'polyline',
+      closePath: true,
+      points: [
+        { x: 138, y: 4 },
+        { x: 472, y: 4 },
+        { x: 432, y: 41 },
+        { x: 138, y: 41 },
+      ],
+      color: COLORS.headerLimeTrim,
+    },
+    {
+      type: 'polyline',
+      closePath: true,
+      points: [
+        { x: 140, y: 5 },
+        { x: 458, y: 5 },
+        { x: 424, y: 37 },
+        { x: 140, y: 37 },
+        { x: 162, y: 21 },
+      ],
+      color: COLORS.headerGreenMid,
+    },
+    {
+      type: 'polyline',
+      closePath: true,
+      points: [
+        { x: 468, y: 5 },
+        { x: 595.28, y: 5 },
+        { x: 595.28, y: 29 },
+        { x: 440, y: 29 },
+      ],
+      color: COLORS.headerBlueWing,
+    },
+    {
+      type: 'polyline',
+      closePath: false,
+      points: [
+        { x: 140, y: 5 },
+        { x: 162, y: 21 },
+        { x: 140, y: 37 },
+      ],
+      lineWidth: 1.5,
+      lineColor: COLORS.headerLimeTrim,
+    },
+  ];
+
+  const items: any[] = [
+    {
+      absolutePosition: { x: 0, y: 0 },
+      canvas: ribbonCanvas,
+    },
+  ];
+
+  if (data.logoImage) {
+    items.push({
+      absolutePosition: { x: 24, y: 5 },
+      image: data.logoImage,
+      fit: [115, 34],
+    });
+  }
+
+  if (brandTitle) {
+    items.push(
+      {
+        absolutePosition: { x: 168, y: 12.6 },
+        width: 262,
+        text: brandTitle,
+        fontSize: 16,
+        bold: true,
+        color: '#465E34',
+        alignment: 'center',
+        characterSpacing: 0.8,
+      },
+      {
+        absolutePosition: { x: 167.5, y: 12 },
+        width: 262,
+        text: brandTitle,
+        fontSize: 16,
+        bold: true,
+        color: COLORS.textOnDark,
+        alignment: 'center',
+        characterSpacing: 0.8,
+      },
+    );
+  }
+
+  if (webUrl) {
+    items.push({
+      absolutePosition: { x: 454, y: 12 },
+      width: 126,
+      columns: [
+        { width: '*', text: '' },
+        { width: 10, ...svgGlobe(COLORS.textOnDark, 8.5), margin: [0, 1, 2, 0] },
+        { width: 'auto', text: webUrl, fontSize: 8, bold: true, color: COLORS.textOnDark },
+      ],
+      columnGap: 2,
+    });
+  }
+
+  return { stack: items };
 }

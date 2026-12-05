@@ -11,4 +11,7 @@ export const SPACING = {
   giant: 48,
 };
 
-export const PAGE_MARGINS: [number, number, number, number] = [40, 56, 40, 48];
+// Left/Right 32pt => 531.28pt usable width on A4 (595.28 x 841.89).
+// Top 62pt clears the ribbon header; Bottom 60pt clears contact strip + azure footer bar.
+export const PAGE_MARGINS: [number, number, number, number] = [32, 62, 32, 60];
+export const CONTENT_WIDTH = 531.28;

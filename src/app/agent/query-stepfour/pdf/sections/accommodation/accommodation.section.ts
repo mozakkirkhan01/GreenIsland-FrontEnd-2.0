@@ -1,44 +1,67 @@
 import type { PdfBuildContext } from '../../quotation-pdf-engine';
-import { buildSectionTitle, buildSubTitle } from '../../components/section-title.component';
+import { buildSectionBanner, buildSubTitle } from '../../components/section-title.component';
 import { buildHotelCard, HotelCardData } from '../../components/hotel-card.component';
-import { buildCard } from '../../components/card.component';
 import { forcePageBreakBefore } from '../../helpers/page-break';
+import { borderedBoxLayout } from '../../helpers/layout';
+import { formatCheckInDate, parseStarRating, normalizeMealPlanName } from '../../helpers/formatter';
+import { COLORS } from '../../theme/colors';
 
 export function buildAccommodationSection(ctx: PdfBuildContext): any[] {
   const out: any[] = [];
   let printedBanner = false;
+  const multiOption = ctx.packageTypes.length > 1;
 
-  for (const pkg of ctx.packageTypes) {
+  for (const [idx, pkg] of ctx.packageTypes.entries()) {
     const hotels = ctx.hotelsByPackage(pkg.QuotePackageTypeId);
     if (!hotels.length) continue;
 
     if (!printedBanner) {
-      // Reference brochure always starts "Hotels / Accommodation" on its own
-      // fresh page rather than continuing on whatever page the price table
-      // ended on — force it explicitly, since natural pagination alone was
-      // crowding this section onto page 2 with the summary + price table.
-      out.push(forcePageBreakBefore(buildSectionTitle('Hotels & Accommodation', 'Stay details for each night of your trip')));
+      out.push(forcePageBreakBefore(buildSectionBanner('Hotels / Accommodations')));
       printedBanner = true;
     }
-    out.push(buildSubTitle(`Option: ${pkg.PackageTypeName}`));
 
-    // hotelsByPackage() returns one row per night (business logic untouched
-    // here — this is a pure presentation grouping). The reference brochure
-    // combines consecutive nights at the same hotel into a single card
-    // ("2nd 3rd Nights at Havelock") instead of repeating an identical card
-    // per night, so group before rendering.
+    if (multiOption) {
+      out.push(buildSubTitle(`Option ${idx + 1}: ${pkg.PackageTypeName}`));
+    }
+
     for (const group of groupConsecutiveSameHotelNights(hotels)) {
       out.push(buildHotelCard(toHotelCardData(ctx, group)));
-      for (const hotel of group) out.push(...buildHotelInclusions(ctx, hotel));
+    }
+
+    const pkgInclusions = ctx.specialInclusions.filter(
+      (si: any) => Number(si.QuotePackageTypeId || 0) === Number(pkg.QuotePackageTypeId),
+    );
+    if (pkgInclusions.length) {
+      out.push(buildSubTitle('Hotel Special Inclusions'));
+      for (const si of pkgInclusions) {
+        out.push({
+          table: {
+            widths: ['*'],
+            body: [[{
+              stack: [
+                { text: si.SpecialInclusionName || '', fontSize: 10, bold: true, color: COLORS.textPrimary },
+                {
+                  text: `${si.NightNumber ? `${si.NightNumber}${ctx.ordinal(si.NightNumber)} Night` : ''} at ${si.HotelName || ''}`.trim(),
+                  fontSize: 8.5,
+                  color: COLORS.textSecondary,
+                  margin: [0, 2, 0, 0],
+                },
+                ...(si.Comments ? [{ text: si.Comments, fontSize: 8, color: COLORS.textMuted, margin: [0, 2, 0, 0] }] : []),
+              ],
+              margin: [12, 8, 12, 8],
+            }]],
+          },
+          layout: borderedBoxLayout,
+          unbreakable: true,
+          margin: [0, 0, 0, 8],
+        });
+      }
     }
   }
+
   return out;
 }
 
-/** Groups consecutive rows (already night-ordered by hotelsByPackage) that
- *  share the same hotel + location into one array, so e.g. nights 2 and 3
- *  both at "Hotel Havelock Gateway" become a single card. Never reorders
- *  or drops rows — a hotel change always starts a new group. */
 function groupConsecutiveSameHotelNights(hotels: any[]): any[][] {
   const groups: any[][] = [];
   for (const hotel of hotels) {
@@ -58,34 +81,24 @@ function groupConsecutiveSameHotelNights(hotels: any[]): any[][] {
 function toHotelCardData(ctx: PdfBuildContext, group: any[]): HotelCardData {
   const first = group[0];
   const similarNames = ctx.hasSimilarHotels(first.QuoteHotelId)
-    ? ctx.similarHotels.filter((s: any) => s.ParentQuoteHotelId === first.QuoteHotelId).map((s: any) => s.HotelName)
+    ? ctx.similarHotels
+        .filter((s: any) => Number(s.ParentQuoteHotelId) === Number(first.QuoteHotelId))
+        .map((s: any) => s.HotelName)
+        .filter(Boolean)
     : [];
-  const nightLabel = group.length === 1
-    ? `${first.NightNumber}${ctx.ordinal(first.NightNumber)} Night`
-    : `${group.map(h => `${h.NightNumber}${ctx.ordinal(h.NightNumber)}`).join(' ')} Nights`;
+
+  const starRating = parseStarRating(first.StarRating ?? first.HotelCategoryName);
+
   return {
-    nightLabel,
-    checkInDate: `Check-in ${ctx.formatDateShort(first.StayDate)}`,
-    hotelName: first.HotelName,
+    nightOrdinals: group.map(h => `${h.NightNumber}${ctx.ordinal(h.NightNumber)}`),
     locationName: first.LocationName || '',
-    categoryName: first.HotelCategory,
-    starRating: first.StarRating,
-    roomsText: [first.NoOfRooms, first.RoomTypeName].filter(Boolean).join(' '),
-    paxText: first.PaxPerRoom ? `${first.PaxPerRoom} Pax` : '',
-    mealPlanText: first.MealPlan,
+    checkInDate: `Check-in on ${formatCheckInDate(first.StayDate)}`,
+    hotelName: first.HotelName || '',
+    starRating,
+    categoryLabel: !starRating ? first.HotelCategoryName : undefined,
+    roomsText: [first.NoOfRooms || 1, first.RoomTypeName || 'Room'].filter(Boolean).join(' '),
+    paxText: ctx.paxSummary ? ctx.paxSummary(first) : (first.PaxPerRoom ? `${first.PaxPerRoom} Pax` : ''),
+    mealPlanText: normalizeMealPlanName(first.MealPlan),
     similarHotels: similarNames,
   };
-}
-
-function buildHotelInclusions(ctx: PdfBuildContext, hotel: any): any[] {
-  const rows = ctx.specialInclusions.filter((si: any) => si.QuoteHotelId === hotel.QuoteHotelId);
-  if (!rows.length) return [];
-  const out: any[] = [];
-  for (const si of rows) {
-    out.push(buildCard([
-      { text: si.SpecialInclusionName, bold: true },
-      { text: `${si.NightNumber ? ctx.ordinal(si.NightNumber) + ' Night' : ''} at ${si.HotelName || ''}`, style: 'small', margin: [0, 2, 0, 0] },
-    ]));
-  }
-  return out;
 }
