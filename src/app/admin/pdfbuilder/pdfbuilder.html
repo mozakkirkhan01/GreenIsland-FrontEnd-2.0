@@ -1,1 +1,864 @@
-<p>pdfbuilder works!</p>
+@if (dataLoading() || saving() || previewGenerating()) {
+  <app-progress></app-progress>
+}
+
+<div class="page-content">
+  <div class="container-fluid">
+
+    <!-- Page Title & Breadcrumb -->
+    <div class="row">
+      <div class="col-12">
+        <div class="page-title-box d-sm-flex align-items-center justify-content-between">
+          <h4 class="mb-sm-0 font-size-18">{{ action().MenuTitle || 'PDF Template Builder' }}</h4>
+          <div class="page-title-right">
+            <ol class="breadcrumb m-0">
+              <li class="breadcrumb-item"><a routerLink="/admin/admin-dashboard">Dashboard</a></li>
+              <li class="breadcrumb-item">{{ action().ParentMenuTitle || 'Repository' }}</li>
+              <li class="breadcrumb-item active">PDF Template Builder</li>
+            </ol>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top Action & Assignment Bar -->
+    <div class="card mb-3">
+      <div class="card-body py-3">
+        <div class="row g-2 align-items-end">
+          <div class="col-md-3">
+            <label class="form-label fw-semibold mb-1">Template Name <span class="text-danger">*</span></label>
+            <input type="text" class="form-control form-control-sm" [(ngModel)]="templateName" placeholder="e.g. Andaman Deluxe Brochure" />
+          </div>
+          <div class="col-md-3">
+            <label class="form-label fw-semibold mb-1">Destination Scope</label>
+            <select class="form-select form-select-sm" [(ngModel)]="destinationId">
+              <option [ngValue]="0">All Destinations (Global)</option>
+              @for (dest of destinationList(); track dest.DestinationId) {
+                <option [ngValue]="dest.DestinationId">{{ dest.DestinationName }}</option>
+              }
+            </select>
+          </div>
+          <div class="col-md-2">
+            <label class="form-label fw-semibold mb-1">Status</label>
+            <select class="form-select form-select-sm" [(ngModel)]="status">
+              @for (st of StatusList; track st.Key) {
+                <option [ngValue]="st.Key">{{ st.Value }}</option>
+              }
+            </select>
+          </div>
+          <div class="col-md-4 d-flex flex-wrap align-items-center justify-content-md-end gap-2 pt-2">
+            <div class="form-check me-2 mb-0">
+              <input class="form-check-input" type="checkbox" id="chkIsDefault" [(ngModel)]="isDefault" />
+              <label class="form-check-label small fw-medium" for="chkIsDefault">Set Default</label>
+            </div>
+            <button type="button" class="btn btn-outline-secondary btn-sm" (click)="newTemplate()">
+              <i class="bx bx-plus me-1"></i>New
+            </button>
+            <button type="button" class="btn btn-outline-primary btn-sm" (click)="downloadSamplePdf()" [disabled]="previewGenerating()">
+              <i class="bx bxs-file-pdf me-1"></i>Sample PDF
+            </button>
+            <button type="button" class="btn btn-primary btn-sm" (click)="saveTemplate()" [disabled]="saving()">
+              <i class="bx bx-save me-1"></i>{{ pdfTemplateId > 0 ? 'Update' : 'Save' }}
+            </button>
+          </div>
+        </div>
+        <div class="small text-muted mt-2 pt-2 border-top d-flex flex-wrap justify-content-between gap-2">
+          <span>
+            <i class="bx bx-check-circle text-success me-1"></i>
+            Company Name, Logo, Mobile Numbers, Email, Website &amp; Address auto-sync from <strong>Company Master</strong>.
+          </span>
+          <span>Active Font: <strong>{{ config.fontFamily }}</strong></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Studio: Left Designer Settings + Right Live A4 Preview -->
+    <div class="row g-3 align-items-start">
+
+      <!-- LEFT COLUMN: Settings Tabs -->
+      <div class="col-xl-7">
+        <div class="card">
+          <div class="card-header bg-light pb-0 pt-2">
+            <ul class="nav nav-tabs card-header-tabs">
+              <li class="nav-item">
+                <a class="nav-link" [class.active]="activeTab === 'fonts'" (click)="activeTab = 'fonts'">
+                  1. Fonts &amp; Watermark
+                </a>
+              </li>
+              <li class="nav-item">
+                <a class="nav-link" [class.active]="activeTab === 'hotels'" (click)="activeTab = 'hotels'">
+                  2. Hotels Section
+                </a>
+              </li>
+              <li class="nav-item">
+                <a class="nav-link" [class.active]="activeTab === 'cover'" (click)="activeTab = 'cover'">
+                  3. Cover Page
+                </a>
+              </li>
+              <li class="nav-item">
+                <a class="nav-link" [class.active]="activeTab === 'colors'" (click)="activeTab = 'colors'">
+                  4. Colors &amp; Header
+                </a>
+              </li>
+              <li class="nav-item">
+                <a class="nav-link" [class.active]="activeTab === 'sections'" (click)="activeTab = 'sections'">
+                  5. Sections &amp; Copy
+                </a>
+              </li>
+            </ul>
+          </div>
+
+          <div class="card-body">
+
+            <!-- TAB 1: FONT FAMILY & WATERMARK -->
+            @if (activeTab === 'fonts') {
+              <div class="row g-3">
+                <div class="col-12 position-relative">
+                  <div class="d-flex justify-content-between align-items-center mb-1">
+                    <label class="form-label fw-semibold mb-0">Font Family</label>
+                    <span class="small text-muted">Selected: <strong>{{ config.fontFamily }}</strong></span>
+                  </div>
+
+                  <div class="font-picker-trigger">
+                    <input
+                      type="text"
+                      [(ngModel)]="fontSearch"
+                      (focus)="fontDropdownOpen = true"
+                      placeholder="Type to search..." />
+                    <button type="button" class="btn btn-link btn-sm p-0 text-secondary" (click)="fontDropdownOpen = !fontDropdownOpen">
+                      <i class="bx" [class.bx-chevron-up]="fontDropdownOpen" [class.bx-chevron-down]="!fontDropdownOpen"></i>
+                    </button>
+                  </div>
+
+                  @if (fontDropdownOpen) {
+                    <div class="font-picker-list">
+                      @for (font of filteredFonts(); track font.id) {
+                        <label
+                          class="font-picker-item"
+                          [class.active]="font.id === config.fontFamily"
+                          (click)="selectFont(font.id)">
+                          <input
+                            type="radio"
+                            name="pdfFontFamily"
+                            [value]="font.id"
+                            [checked]="font.id === config.fontFamily" />
+                          <span [style.font-family]="font.cssFallback">{{ font.label }}</span>
+                        </label>
+                      }
+                      @if (filteredFonts().length === 0) {
+                        <div class="p-3 small text-muted">No matching fonts found.</div>
+                      }
+                    </div>
+                  }
+                </div>
+
+                <div class="col-md-6 pt-2">
+                  <div class="d-flex justify-content-between small mb-1">
+                    <span class="fw-semibold">Base Body Font Size</span>
+                    <span class="font-monospace">{{ config.baseFontSize }}pt</span>
+                  </div>
+                  <input type="range" class="form-range" min="8.5" max="11" step="0.5" [(ngModel)]="config.baseFontSize" />
+                </div>
+
+                <div class="col-md-6 pt-2">
+                  <div class="d-flex justify-content-between small mb-1">
+                    <span class="fw-semibold">Section Banner Corner Radius</span>
+                    <span class="font-monospace">{{ config.bannerRadius }}px</span>
+                  </div>
+                  <input type="range" class="form-range" min="0" max="12" step="1" [(ngModel)]="config.bannerRadius" />
+                </div>
+
+                <div class="col-12 pt-3 border-top">
+                  <div class="d-flex justify-content-between align-items-center mb-1">
+                    <label class="form-label fw-semibold mb-0">Watermark Text</label>
+                    <div class="form-check mb-0">
+                      <input class="form-check-input" type="checkbox" id="chkWatermark" [(ngModel)]="config.watermark.enabled" />
+                      <label class="form-check-label small" for="chkWatermark">Enable Watermark (Pages 2+)</label>
+                    </div>
+                  </div>
+                  <input
+                    type="text"
+                    class="form-control form-control-sm"
+                    [(ngModel)]="config.watermark.text"
+                    placeholder="Leave blank to auto-use {{ '{{CompanyName}} • Trip# {{TripNo}}' }}" />
+                  <div class="d-flex align-items-center gap-3 mt-2">
+                    <span class="small text-muted">Opacity</span>
+                    <input type="range" class="form-range" min="0" max="0.15" step="0.01" [(ngModel)]="config.watermark.opacity" />
+                    <span class="small font-monospace">{{ (config.watermark.opacity * 100) | number:'1.0-0' }}%</span>
+                  </div>
+                </div>
+              </div>
+            }
+
+            <!-- TAB 2: SETTINGS FOR HOTELS SECTION -->
+            @if (activeTab === 'hotels') {
+              <div class="row g-3 align-items-start">
+                <div class="col-md-4">
+                  <h6 class="fw-bold mb-1">Settings for Hotels Section</h6>
+                  <p class="small text-muted mb-0">Customize the settings of Hotels section</p>
+                </div>
+
+                <div class="col-md-8">
+                  <div class="mb-3">
+                    <label class="form-label fw-semibold mb-1">Hotel Section Title</label>
+                    <input
+                      type="text"
+                      class="form-control form-control-sm"
+                      [ngModel]="config.hotels.title"
+                      (ngModelChange)="onHotelTitleChange($event)" />
+                  </div>
+
+                  <div class="mb-3">
+                    <div class="form-check">
+                      <input class="form-check-input" type="checkbox" id="chkAddSimilar" [(ngModel)]="config.hotels.addSimilarWord" />
+                      <label class="form-check-label fw-semibold small" for="chkAddSimilar">
+                        Add Similar Word in Hotels Name
+                      </label>
+                    </div>
+                    <div class="small text-muted ps-4">
+                      This can be helpful if you want to add similar word in hotels name. Ex - Taj Hotel / Similar
+                    </div>
+                  </div>
+
+                  <div class="row g-3 align-items-start">
+                    <div class="col-sm-5">
+                      <div class="mb-3">
+                        <label class="form-label fw-semibold mb-1">Hotel Card Style</label>
+                        <select class="form-select form-select-sm" [(ngModel)]="config.hotels.cardStyle">
+                          <option value="image-text">Image &amp; Text</option>
+                          <option value="text-only">Text Only</option>
+                        </select>
+                      </div>
+
+                      @if (config.hotels.cardStyle === 'image-text') {
+                        <div class="mb-3">
+                          <label class="form-label fw-semibold mb-1">Image</label>
+                          <select class="form-select form-select-sm" [(ngModel)]="config.hotels.imagePosition">
+                            <option value="right">Right</option>
+                            <option value="left">Left</option>
+                            <option value="top">Top</option>
+                          </select>
+                        </div>
+                      }
+
+                      <div>
+                        <label class="form-label fw-semibold mb-1">Similar Section Label</label>
+                        <input type="text" class="form-control form-control-sm" [(ngModel)]="config.hotels.similarOptionsLabel" />
+                      </div>
+                    </div>
+
+                    <div class="col-sm-7">
+                      <label class="form-label fw-semibold mb-1">Hotel Card Preview</label>
+                      <div class="hotel-preview-box" [style.font-family]="activeFontCss()">
+
+                        @if (config.hotels.cardStyle === 'image-text' && config.hotels.imagePosition === 'top') {
+                          <div class="hotel-thumb-placeholder mb-2" style="width:100%; height:58px;">
+                            <i class="bx bx-image fs-3"></i>
+                          </div>
+                        }
+
+                        <div class="d-flex align-items-center gap-3" [class.flex-row-reverse]="config.hotels.cardStyle === 'image-text' && config.hotels.imagePosition === 'left'">
+                          <div class="flex-grow-1 min-w-0">
+                            <div class="d-flex align-items-center gap-1 mb-1" style="font-size:11px;">
+                              <span class="px-1 rounded border bg-light fw-bold" style="font-size:10px;">Day</span>
+                              <span>Night at <strong>City Name</strong></span>
+                            </div>
+                            <div class="text-muted" style="font-size:10px; margin-bottom:4px;">Check-in Date</div>
+                            <div class="fw-bold" style="font-size:12px;">
+                              Hotel Name{{ config.hotels.addSimilarWord ? ' / Similar' : '' }}
+                            </div>
+                            <div style="font-size:11px; color:#6b7280; margin-bottom:6px;">
+                              ★★★★<span style="color:#d1d5db;">★</span>
+                            </div>
+                            <div class="row g-2" style="font-size:10px;">
+                              <div class="col-6">
+                                <div class="text-muted" style="font-size:9px;">Rooms</div>
+                                <div class="fw-bold">Rooms Type</div>
+                                <div class="text-muted">No of PAX</div>
+                              </div>
+                              <div class="col-6">
+                                <div class="text-muted" style="font-size:9px;">Meals Plan</div>
+                                <div class="fw-bold">Meal Type</div>
+                              </div>
+                            </div>
+                          </div>
+
+                          @if (config.hotels.cardStyle === 'image-text' && config.hotels.imagePosition !== 'top') {
+                            <div class="hotel-thumb-placeholder" style="width:72px; height:64px;">
+                              <i class="bx bx-image fs-2"></i>
+                            </div>
+                          }
+                        </div>
+
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            }
+
+            <!-- TAB 3: COVER PAGE -->
+            @if (activeTab === 'cover') {
+              <div class="row g-3">
+                <div class="col-md-6">
+                  <label class="form-label fw-semibold mb-1">Upload Custom Cover Image</label>
+                  <input type="file" class="form-control form-control-sm" accept="image/png,image/jpeg,image/webp" (change)="onCoverFileSelected($event)" />
+                  <div class="small text-muted mt-1">
+                    Leave empty to use default destination cover artwork (<code>assets/img/covers/frontpage.jpg</code>).
+                  </div>
+                  @if (coverImageDataUrl) {
+                    <div class="mt-2 d-flex align-items-center gap-2">
+                      <img [src]="coverImageDataUrl" alt="Cover preview" style="height:56px; border-radius:4px; border:1px solid #cbd5e1;" />
+                      <button type="button" class="btn btn-outline-danger btn-sm" (click)="removeUploadedCover()">
+                        Use Default Cover
+                      </button>
+                    </div>
+                  }
+                </div>
+
+                <div class="col-md-6">
+                  <label class="form-label fw-semibold mb-1">Cover Display Mode</label>
+                  <select class="form-select form-select-sm mb-2" [(ngModel)]="config.cover.mode" (ngModelChange)="previewPage = 1">
+                    <option value="poster">Pre-designed Poster Artwork (Clean Overlay)</option>
+                    <option value="photo-hero">Custom Photo + Dynamic Hero Text</option>
+                  </select>
+                  @if (config.cover.mode === 'photo-hero') {
+                    <div class="d-flex justify-content-between small mb-1">
+                      <span>Overlay Darkness Scrim</span>
+                      <span class="font-monospace">{{ (config.cover.scrimOpacity * 100) | number:'1.0-0' }}%</span>
+                    </div>
+                    <input type="range" class="form-range" min="0" max="0.75" step="0.05" [(ngModel)]="config.cover.scrimOpacity" />
+                  }
+                </div>
+
+                @if (config.cover.mode === 'photo-hero') {
+                  <div class="col-md-4">
+                    <label class="form-label small fw-semibold mb-1">Hero Eyebrow</label>
+                    <input type="text" class="form-control form-control-sm" [(ngModel)]="config.cover.eyebrow" />
+                  </div>
+                  <div class="col-md-4">
+                    <label class="form-label small fw-semibold mb-1">Hero Title (blank = Destination)</label>
+                    <input type="text" class="form-control form-control-sm" [(ngModel)]="config.cover.headline" placeholder="Auto Destination" />
+                  </div>
+                  <div class="col-md-4">
+                    <label class="form-label small fw-semibold mb-1">Hero Subtitle</label>
+                    <input type="text" class="form-control form-control-sm" [(ngModel)]="config.cover.subtitle" />
+                  </div>
+                }
+
+                <div class="col-12 pt-2 border-top">
+                  <div class="small fw-semibold mb-2">Cover Page Card &amp; Element Toggles</div>
+                  <div class="row g-2">
+                    <div class="col-sm-3">
+                      <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="chkLogoPill" [(ngModel)]="config.cover.showLogo" />
+                        <label class="form-check-label small" for="chkLogoPill">Top Logo Pill</label>
+                      </div>
+                    </div>
+                    <div class="col-sm-3">
+                      <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="chkSummaryCard" [(ngModel)]="config.cover.showSummaryCard" />
+                        <label class="form-check-label small" for="chkSummaryCard">Trip Summary Card</label>
+                      </div>
+                    </div>
+                    <div class="col-sm-3">
+                      <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="chkConsultant" [(ngModel)]="config.cover.showConsultant" />
+                        <label class="form-check-label small" for="chkConsultant">Consultant Info</label>
+                      </div>
+                    </div>
+                    <div class="col-sm-3">
+                      <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="chkCoverFooter" [(ngModel)]="config.cover.showContactBar" />
+                        <label class="form-check-label small" for="chkCoverFooter">Bottom Contact Bar</label>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="col-md-6">
+                  <div class="d-flex justify-content-between small mb-1">
+                    <span>Summary Card Radius</span>
+                    <span class="font-monospace">{{ config.cover.cardRadius }}px</span>
+                  </div>
+                  <input type="range" class="form-range" min="0" max="16" step="1" [(ngModel)]="config.cover.cardRadius" />
+                </div>
+                <div class="col-md-6">
+                  <div class="d-flex justify-content-between small mb-1">
+                    <span>Summary Card Opacity</span>
+                    <span class="font-monospace">{{ (config.cover.cardOpacity * 100) | number:'1.0-0' }}%</span>
+                  </div>
+                  <input type="range" class="form-range" min="0.7" max="1" step="0.02" [(ngModel)]="config.cover.cardOpacity" />
+                </div>
+              </div>
+            }
+
+            <!-- TAB 4: COLORS & HEADER / FOOTER -->
+            @if (activeTab === 'colors') {
+              <div class="row g-3">
+                <div class="col-12">
+                  <div class="small fw-semibold mb-2">Quick Theme Presets</div>
+                  <div class="d-flex flex-wrap gap-2">
+                    @for (sw of colorSwatches; track sw.key) {
+                      <button type="button" class="btn btn-outline-secondary btn-sm d-flex align-items-center gap-2" (click)="applySwatch(sw)">
+                        <span class="rounded-circle d-inline-block" style="width:12px; height:12px;" [style.background]="sw.colors.primary"></span>
+                        {{ sw.label }}
+                      </button>
+                    }
+                  </div>
+                </div>
+
+                <div class="col-sm-4 col-6">
+                  <label class="form-label small fw-semibold mb-1">Primary Ink</label>
+                  <div class="d-flex align-items-center gap-2">
+                    <input type="color" class="color-input-box" [(ngModel)]="config.colors.primary" />
+                    <span class="small font-monospace">{{ config.colors.primary }}</span>
+                  </div>
+                </div>
+                <div class="col-sm-4 col-6">
+                  <label class="form-label small fw-semibold mb-1">Header Ribbon</label>
+                  <div class="d-flex align-items-center gap-2">
+                    <input type="color" class="color-input-box" [(ngModel)]="config.colors.headerGreen" />
+                    <span class="small font-monospace">{{ config.colors.headerGreen }}</span>
+                  </div>
+                </div>
+                <div class="col-sm-4 col-6">
+                  <label class="form-label small fw-semibold mb-1">Header Lime Trim</label>
+                  <div class="d-flex align-items-center gap-2">
+                    <input type="color" class="color-input-box" [(ngModel)]="config.colors.headerLime" />
+                    <span class="small font-monospace">{{ config.colors.headerLime }}</span>
+                  </div>
+                </div>
+                <div class="col-sm-4 col-6">
+                  <label class="form-label small fw-semibold mb-1">Header Web Wing</label>
+                  <div class="d-flex align-items-center gap-2">
+                    <input type="color" class="color-input-box" [(ngModel)]="config.colors.headerBlueWing" />
+                    <span class="small font-monospace">{{ config.colors.headerBlueWing }}</span>
+                  </div>
+                </div>
+                <div class="col-sm-4 col-6">
+                  <label class="form-label small fw-semibold mb-1">Footer Office Bar</label>
+                  <div class="d-flex align-items-center gap-2">
+                    <input type="color" class="color-input-box" [(ngModel)]="config.colors.footerBlueBar" />
+                    <span class="small font-monospace">{{ config.colors.footerBlueBar }}</span>
+                  </div>
+                </div>
+                <div class="col-sm-4 col-6">
+                  <label class="form-label small fw-semibold mb-1">Banner Gradient Start</label>
+                  <div class="d-flex align-items-center gap-2">
+                    <input type="color" class="color-input-box" [(ngModel)]="config.colors.bannerGradStart" />
+                    <span class="small font-monospace">{{ config.colors.bannerGradStart }}</span>
+                  </div>
+                </div>
+                <div class="col-sm-4 col-6">
+                  <label class="form-label small fw-semibold mb-1">Banner Left Accent</label>
+                  <div class="d-flex align-items-center gap-2">
+                    <input type="color" class="color-input-box" [(ngModel)]="config.colors.bannerAccentBar" />
+                    <span class="small font-monospace">{{ config.colors.bannerAccentBar }}</span>
+                  </div>
+                </div>
+                <div class="col-sm-4 col-6">
+                  <label class="form-label small fw-semibold mb-1">Badge Fill</label>
+                  <div class="d-flex align-items-center gap-2">
+                    <input type="color" class="color-input-box" [(ngModel)]="config.colors.badgeBg" />
+                    <span class="small font-monospace">{{ config.colors.badgeBg }}</span>
+                  </div>
+                </div>
+                <div class="col-sm-4 col-6">
+                  <label class="form-label small fw-semibold mb-1">Star Gold</label>
+                  <div class="d-flex align-items-center gap-2">
+                    <input type="color" class="color-input-box" [(ngModel)]="config.colors.starColor" />
+                    <span class="small font-monospace">{{ config.colors.starColor }}</span>
+                  </div>
+                </div>
+
+                <div class="col-md-4 pt-2 border-top">
+                  <label class="form-label small fw-semibold mb-1">Header Layout</label>
+                  <select class="form-select form-select-sm" [(ngModel)]="config.headerStyle">
+                    <option value="chevron">Chevron Ribbon (Classic)</option>
+                    <option value="minimal">Clean Bar Header</option>
+                  </select>
+                </div>
+                <div class="col-md-4 pt-2 border-top">
+                  <label class="form-label small fw-semibold mb-1">Footer Layout</label>
+                  <select class="form-select form-select-sm" [(ngModel)]="config.footerMode">
+                    <option value="full">Contact Row + Office Bar</option>
+                    <option value="compact">Office Bar Only</option>
+                  </select>
+                </div>
+                <div class="col-md-4 pt-2 border-top">
+                  <label class="form-label small fw-semibold mb-1">Footer Prefix</label>
+                  <input type="text" class="form-control form-control-sm" [(ngModel)]="config.footerPrefix" />
+                </div>
+              </div>
+            }
+
+            <!-- TAB 5: SECTIONS & COPY -->
+            @if (activeTab === 'sections') {
+              <div class="row g-3">
+                <div class="col-12">
+                  <label class="form-label fw-semibold mb-1">Quote Intro Message (Page 2)</label>
+                  <textarea class="form-control form-control-sm" rows="2" [(ngModel)]="config.copy.introText"></textarea>
+                </div>
+
+                <div class="col-12">
+                  <label class="form-label fw-semibold mb-1">Exclusion Warning Note</label>
+                  <input type="text" class="form-control form-control-sm" [(ngModel)]="config.copy.exclusionWarning" />
+                </div>
+
+                <div class="col-12 pt-2 border-top">
+                  <div class="small fw-semibold mb-2">Section Order, Headings &amp; Visibility</div>
+                  <div class="list-group">
+                    @for (sec of config.sections; track sec.key; let i = $index) {
+                      <div class="list-group-item py-2">
+                        <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                          <span class="small fw-semibold">{{ i + 1 }}. {{ sec.label }}</span>
+                          <div class="d-flex align-items-center gap-1">
+                            <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" [disabled]="i === 0" (click)="moveSection(i, -1)">&#8593;</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" [disabled]="i === config.sections.length - 1" (click)="moveSection(i, 1)">&#8595;</button>
+                            <div class="form-check ms-2 mb-0">
+                              <input class="form-check-input" type="checkbox" [id]="'secVis_' + sec.key" [(ngModel)]="sec.visible" />
+                              <label class="form-check-label small" [for]="'secVis_' + sec.key">Show</label>
+                            </div>
+                          </div>
+                        </div>
+                        <input type="text" class="form-control form-control-sm" [(ngModel)]="sec.title" (ngModelChange)="onSectionTitleChange(sec)" placeholder="Section Banner Title" />
+                      </div>
+                    }
+                  </div>
+                </div>
+              </div>
+            }
+
+          </div>
+        </div>
+
+        <!-- Saved Templates List -->
+        <div class="card mt-3">
+          <div class="card-body">
+            <h6 class="fw-bold mb-2">Saved PDF Templates</h6>
+            <div class="table-responsive">
+              <table class="table table-bordered table-sm align-middle mb-0">
+                <thead class="table-light">
+                  <tr>
+                    <th>Template</th>
+                    <th>Destination</th>
+                    <th>Font</th>
+                    <th>Status</th>
+                    <th>Default</th>
+                    <th style="width:165px;">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of templateList(); track row.PdfTemplateId) {
+                    <tr [class.table-primary]="row.PdfTemplateId === pdfTemplateId">
+                      <td class="fw-semibold">{{ row.TemplateName }}</td>
+                      <td>{{ row.DestinationName || 'All Destinations' }}</td>
+                      <td>
+                        <span class="badge bg-light text-dark border">{{ row.SchemaVersion >= 2 ? 'v2 Custom' : 'Legacy v1' }}</span>
+                      </td>
+                      <td>
+                        <span class="badge" [class.bg-success]="row.Status === 1" [class.bg-secondary]="row.Status !== 1">
+                          {{ row.Status === 1 ? 'Active' : 'Inactive' }}
+                        </span>
+                      </td>
+                      <td>
+                        @if (row.IsDefault) {
+                          <span class="badge bg-primary">Default</span>
+                        } @else {
+                          <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2" (click)="makeDefault(row)">Set</button>
+                        }
+                      </td>
+                      <td>
+                        <div class="d-flex gap-1">
+                          <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" (click)="editTemplate(row)">Edit</button>
+                          <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2" (click)="deleteTemplate(row)">Delete</button>
+                        </div>
+                      </td>
+                    </tr>
+                  }
+                  @if (templateList().length === 0) {
+                    <tr>
+                      <td colspan="6" class="text-center text-muted py-3">No saved templates yet. Customize settings above and click Save.</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT COLUMN: LIVE A4 PREVIEW -->
+      <div class="col-xl-5 preview-sticky-col">
+        <div class="card">
+          <div class="card-header bg-light py-2 d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div class="btn-group btn-group-sm" role="group">
+              <button type="button" class="btn" [class.btn-primary]="previewPage === 1" [class.btn-outline-secondary]="previewPage !== 1" (click)="previewPage = 1">P1 Cover</button>
+              <button type="button" class="btn" [class.btn-primary]="previewPage === 2" [class.btn-outline-secondary]="previewPage !== 2" (click)="previewPage = 2">P2 Quote</button>
+              <button type="button" class="btn" [class.btn-primary]="previewPage === 3" [class.btn-outline-secondary]="previewPage !== 3" (click)="previewPage = 3">P3 Hotels</button>
+              <button type="button" class="btn" [class.btn-primary]="previewPage === 4" [class.btn-outline-secondary]="previewPage !== 4" (click)="previewPage = 4">P4 Day</button>
+              <button type="button" class="btn" [class.btn-primary]="previewPage === 5" [class.btn-outline-secondary]="previewPage !== 5" (click)="previewPage = 5">P6 Inc</button>
+              <button type="button" class="btn" [class.btn-primary]="previewPage === 6" [class.btn-outline-secondary]="previewPage !== 6" (click)="previewPage = 6">P8 End</button>
+            </div>
+            <span class="small text-muted fw-semibold">Live Preview</span>
+          </div>
+
+          <div class="card-body a4-checker d-flex justify-content-center p-3">
+            <div class="a4-sheet" [style.font-family]="activeFontCss()">
+
+              @if (previewPage === 1) {
+                <!-- PAGE 1 COVER -->
+                <div class="flex-grow-1 position-relative d-flex flex-column justify-content-between overflow-hidden"
+                     style="background: linear-gradient(170deg,#163b22 0%,#0d9488 60%,#38bdf8 100%);">
+                  @if (effectiveCoverPreviewUrl()) {
+                    <img [src]="effectiveCoverPreviewUrl()" alt="Cover" style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover;" />
+                  }
+                  @if (config.cover.mode === 'photo-hero') {
+                    <div style="position:absolute; inset:0; background:#0F291E;" [style.opacity]="config.cover.scrimOpacity"></div>
+                  }
+
+                  <div class="position-relative text-center pt-3" style="z-index:2;">
+                    @if (config.cover.showLogo && bundledLogoUrl()) {
+                      <div class="d-inline-block bg-white px-3 py-1 rounded shadow-sm">
+                        <img [src]="bundledLogoUrl()" alt="Logo" style="height:28px;" />
+                      </div>
+                    }
+                  </div>
+
+                  @if (config.cover.mode === 'photo-hero') {
+                    <div class="position-relative text-center px-3" style="z-index:2; text-shadow:0 2px 8px rgba(0,0,0,0.45);">
+                      <div style="font-size:13px; font-weight:700; color:#fff;">{{ config.cover.eyebrow }}</div>
+                      <div style="font-size:24px; font-weight:900; color:#fff; letter-spacing:1px;">{{ config.cover.headline || 'ANDAMAN AND NICOBAR ISLANDS' }}</div>
+                      <div style="font-size:10px; font-style:italic; color:#fff;">{{ config.cover.subtitle }}</div>
+                    </div>
+                  } @else {
+                    <div></div>
+                  }
+
+                  <div class="position-relative" style="z-index:2;">
+                    @if (config.cover.showSummaryCard) {
+                      <div class="mx-3 mb-2 p-2 shadow-sm border"
+                           [style.border-radius.px]="config.cover.cardRadius"
+                           [style.background]="'rgba(255,255,255,' + config.cover.cardOpacity + ')'">
+                        <div class="row g-2 align-items-center" style="font-size:8px;">
+                          <div class="col-7">
+                            <div class="text-muted">Trip ID: <strong class="text-dark">#4321169</strong></div>
+                            <div>Ms. Megha &bull; <strong>2A, 2C(6y,4y)</strong></div>
+                            <div class="text-muted mt-1">Starts: <strong class="text-dark">05 Oct</strong> &nbsp; Ends: <strong class="text-dark">09 Oct (4N/5D)</strong></div>
+                          </div>
+                          @if (config.cover.showConsultant) {
+                            <div class="col-5 border-start ps-2">
+                              <div class="text-muted" style="font-size:7px;">Your Holiday Consultant</div>
+                              <div class="fw-bold" style="font-size:9px;">Ms. Akansha</div>
+                              <div>+91-9531935812</div>
+                            </div>
+                          }
+                        </div>
+                      </div>
+                    }
+
+                    @if (config.cover.showContactBar) {
+                      <div class="bg-white px-3 py-1 d-flex justify-content-between align-items-center border-top" style="font-size:7px;">
+                        <span>{{ companyPhoneDisplay() }}</span>
+                        <span>{{ companyEmailDisplay() }}</span>
+                        <span>{{ companyWebsiteDisplay() }}</span>
+                      </div>
+                    }
+                  </div>
+                </div>
+              } @else {
+                <!-- PAGES 2+ RUNNING HEADER -->
+                @if (config.headerStyle === 'minimal') {
+                  <div class="px-3 py-1 bg-white d-flex align-items-center justify-content-between"
+                       [style.border-bottom]="'2px solid ' + config.colors.headerGreen" style="height:34px; position:relative; z-index:2;">
+                    @if (bundledLogoUrl()) { <img [src]="bundledLogoUrl()" alt="Logo" style="height:22px;" /> }
+                    <strong style="font-size:10px;" [style.color]="config.colors.primary">{{ companyShortDisplay() }}</strong>
+                    <span style="font-size:7px;" [style.color]="config.colors.headerBlueWing">{{ companyWebsiteDisplay() }}</span>
+                  </div>
+                } @else {
+                  <div class="position-relative bg-white" style="height:34px; z-index:2; flex-shrink:0;">
+                    <svg viewBox="0 0 595 42" style="width:100%; height:34px; display:block;" preserveAspectRatio="none">
+                      <polygon points="138,4 472,4 432,41 138,41" [attr.fill]="config.colors.headerLime"></polygon>
+                      <polygon points="140,5 458,5 424,37 140,37 162,21" [attr.fill]="config.colors.headerGreen"></polygon>
+                      <polygon points="468,5 595,5 595,29 440,29" [attr.fill]="config.colors.headerBlueWing"></polygon>
+                    </svg>
+                    @if (bundledLogoUrl()) {
+                      <img [src]="bundledLogoUrl()" alt="Logo" style="position:absolute; left:12px; top:4px; height:24px;" />
+                    }
+                    <div style="position:absolute; left:140px; right:140px; top:7px; text-align:center; color:#fff; font-weight:700; font-size:11px;">{{ companyShortDisplay() }}</div>
+                    <div style="position:absolute; right:8px; top:8px; color:#fff; font-size:6.5px;">{{ companyWebsiteDisplay() }}</div>
+                  </div>
+                }
+
+                <!-- DIAGONAL WATERMARK -->
+                @if (config.watermark.enabled && config.watermark.opacity > 0) {
+                  <div class="a4-watermark-layer" [style.opacity]="config.watermark.opacity">
+                    <div>{{ watermarkPreviewText() }} &bull; {{ watermarkPreviewText() }} &bull; {{ watermarkPreviewText() }}</div>
+                    <div>{{ watermarkPreviewText() }} &bull; {{ watermarkPreviewText() }} &bull; {{ watermarkPreviewText() }}</div>
+                    <div>{{ watermarkPreviewText() }} &bull; {{ watermarkPreviewText() }} &bull; {{ watermarkPreviewText() }}</div>
+                    <div>{{ watermarkPreviewText() }} &bull; {{ watermarkPreviewText() }} &bull; {{ watermarkPreviewText() }}</div>
+                    <div>{{ watermarkPreviewText() }} &bull; {{ watermarkPreviewText() }} &bull; {{ watermarkPreviewText() }}</div>
+                  </div>
+                }
+
+                <!-- PAGE BODY -->
+                <div class="flex-grow-1 px-4 py-3 position-relative" style="z-index:2;" [style.font-size.px]="config.baseFontSize">
+                  @if (previewPage === 2) {
+                    @if (sectionVisible('summary')) {
+                      <div class="fw-bold mb-1">Dear Ms. Megha,</div>
+                      <div class="mb-2">Greetings from <strong>{{ companyNameDisplay() }}</strong>.</div>
+                      <div class="mb-3" style="line-height:1.35;">{{ config.copy.introText }}</div>
+                      <div class="row g-2 mb-3" style="font-size:8px;">
+                        <div class="col-4"><div class="text-muted">DESTINATION</div><strong>Andaman &amp; Nicobar</strong></div>
+                        <div class="col-4"><div class="text-muted">START DATE</div><strong>05 October, 2026</strong></div>
+                        <div class="col-4"><div class="text-muted">DURATION</div><strong>4 Nights / 5 Days</strong></div>
+                      </div>
+                    }
+                    @if (sectionVisible('price')) {
+                      <div class="px-3 py-1 fw-bold mb-2"
+                           [style.background]="bannerGradientCss()"
+                           [style.border-left]="'4px solid ' + config.colors.bannerAccentBar"
+                           [style.border-radius.px]="config.bannerRadius"
+                           [style.color]="config.colors.primary">
+                        {{ sectionHeading('price', 'Quote Price') }}
+                      </div>
+                      <div class="border rounded p-2 row g-0" style="font-size:8px;">
+                        <div class="col-5">
+                          <div class="fw-bold">Total (INR)</div>
+                          <div style="font-size:13px; font-weight:800;">1,40,100 /-</div>
+                          <div class="text-muted">(including GST)</div>
+                        </div>
+                        <div class="col-7">
+                          <div class="fw-bold">Per Pax (INR)</div>
+                          <div>58,400 /- Per Person x 2 Pax</div>
+                        </div>
+                      </div>
+                    }
+                  }
+
+                  @if (previewPage === 3) {
+                    @for (secKey of orderedPreviewPairKeys(); track secKey) {
+                      @if (secKey === 'hotels') {
+                        <div class="px-3 py-1 fw-bold mb-2"
+                             [style.background]="bannerGradientCss()"
+                             [style.border-left]="'4px solid ' + config.colors.bannerAccentBar"
+                             [style.border-radius.px]="config.bannerRadius"
+                             [style.color]="config.colors.primary">
+                          {{ config.hotels.title }}
+                        </div>
+                        <div class="border rounded p-2 mb-3" style="font-size:8px;">
+                          @if (config.hotels.cardStyle === 'image-text' && config.hotels.imagePosition === 'top') {
+                            <div class="hotel-thumb-placeholder mb-2" style="width:100%; height:36px;"><i class="bx bx-image"></i></div>
+                          }
+                          <div class="d-flex gap-2 align-items-center" [class.flex-row-reverse]="config.hotels.cardStyle === 'image-text' && config.hotels.imagePosition === 'left'">
+                            <div class="flex-grow-1">
+                              <div class="d-flex gap-1 align-items-center mb-1">
+                                <span class="px-1 rounded fw-bold" [style.background]="config.colors.badgeBg" [style.border]="'1px solid ' + config.colors.badgeBorder" [style.color]="config.colors.primary">1st</span>
+                                <span>Night at <strong>Havelock</strong></span>
+                              </div>
+                              <div class="fw-bold" [style.color]="config.colors.primary" style="font-size:10px;">
+                                Tilar Siro Andamans{{ config.hotels.addSimilarWord ? ' / Similar' : '' }}
+                              </div>
+                              <div [style.color]="config.colors.starColor">★★★★★</div>
+                              <div class="mt-1"><strong>1 Garden Facing Room</strong> &bull; Breakfast</div>
+                              <div class="mt-1 fw-bold" [style.color]="config.colors.primary">{{ config.hotels.similarOptionsLabel }}</div>
+                              <div>Sea Shell / Coral Reef Resort</div>
+                            </div>
+                            @if (config.hotels.cardStyle === 'image-text' && config.hotels.imagePosition !== 'top') {
+                              <div class="hotel-thumb-placeholder" style="width:62px; height:54px;"><i class="bx bx-image fs-4"></i></div>
+                            }
+                          </div>
+                        </div>
+                      } @else {
+                        <div class="px-3 py-1 fw-bold mb-2"
+                             [style.background]="bannerGradientCss()"
+                             [style.border-left]="'4px solid ' + config.colors.bannerAccentBar"
+                             [style.border-radius.px]="config.bannerRadius"
+                             [style.color]="config.colors.primary">
+                          {{ sectionHeading('transport', 'Transportation and Activities') }}
+                        </div>
+                        <table class="table table-bordered table-sm mb-0" style="font-size:7.5px;">
+                          <thead class="table-light"><tr><th>Day</th><th>Service</th><th>Vehicle</th></tr></thead>
+                          <tbody><tr><td>1st Day</td><td>Port Blair - Havelock Transfer</td><td>1-Innova Crysta</td></tr></tbody>
+                        </table>
+                      }
+                    }
+                  }
+
+                  @if (previewPage === 4) {
+                    <div class="px-3 py-1 fw-bold mb-2"
+                         [style.background]="bannerGradientCss()"
+                         [style.border-left]="'4px solid ' + config.colors.bannerAccentBar"
+                         [style.border-radius.px]="config.bannerRadius"
+                         [style.color]="config.colors.primary">
+                      {{ sectionHeading('itinerary', 'Day Wise Itinerary') }}
+                    </div>
+                    <div class="d-flex gap-2" style="font-size:8px;">
+                      <div class="text-center rounded px-2 py-1" style="height:fit-content;" [style.background]="config.colors.badgeBg" [style.border]="'1px solid ' + config.colors.badgeBorder" [style.color]="config.colors.primary">
+                        <div class="fw-bold">1st</div><div>Day</div>
+                      </div>
+                      <div>
+                        <div class="fw-bold">Monday 5th October, 2026</div>
+                        <div class="fw-bold mb-1" [style.color]="config.colors.primary">Port Blair Arrival - Transfer to Havelock</div>
+                        <div>On arrival at Port Blair airport, our representative will escort you to Haddo jetty.</div>
+                      </div>
+                    </div>
+                  }
+
+                  @if (previewPage === 5) {
+                    <div class="px-3 py-1 fw-bold mb-2"
+                         [style.background]="bannerGradientCss()"
+                         [style.border-left]="'4px solid ' + config.colors.bannerAccentBar"
+                         [style.border-radius.px]="config.bannerRadius"
+                         [style.color]="config.colors.primary">
+                      {{ sectionHeading('inclusions', 'Inclusions/Exclusions') }}
+                    </div>
+                    <div style="font-size:8px;">
+                      <div class="fw-bold text-decoration-underline mb-1">Inclusions</div>
+                      <div class="mb-2"><span class="text-success">&#9679;</span> Accommodation in listed hotels &amp; AC transfers.</div>
+                      <div class="fw-bold text-decoration-underline mb-1">Exclusions</div>
+                      <div class="mb-2"><span class="text-danger">&#9679;</span> Airfare &amp; personal expenses.</div>
+                      <div class="fw-bold ps-2" style="border-left:2.5px solid #8A2B1B; color:#6E2B14;">{{ config.copy.exclusionWarning }}</div>
+                    </div>
+                  }
+
+                  @if (previewPage === 6) {
+                    <div class="row g-2 pb-2 border-bottom" style="font-size:8px;">
+                      <div class="col-6">
+                        @if (bundledLogoUrl()) { <img [src]="bundledLogoUrl()" alt="Logo" style="height:26px;" class="mb-1" /> }
+                        <div class="fw-bold">{{ companyNameDisplay() }}</div>
+                      </div>
+                      <div class="col-6">
+                        <div class="text-muted">Your Holiday Consultant</div>
+                        <div class="fw-bold">Ms. Akansha</div>
+                        <div [style.color]="config.colors.primary">+91-9531935812</div>
+                      </div>
+                    </div>
+                    <div class="text-muted pt-2" style="font-size:7.5px;">{{ companyAddressDisplay() }}</div>
+                  }
+                </div>
+
+                <!-- RUNNING FOOTER -->
+                <div class="mt-auto bg-white position-relative" style="z-index:2; flex-shrink:0;">
+                  @if (config.footerMode === 'full') {
+                    <div class="px-3 py-1 border-top d-flex justify-content-between text-truncate" style="font-size:6.5px;">
+                      <span>{{ companyPhoneDisplay() }}</span>
+                      <span>{{ companyEmailDisplay() }}</span>
+                      <span class="text-truncate" style="max-width:190px;">{{ companyAddressDisplay() }}</span>
+                    </div>
+                  }
+                  <div class="text-center text-white py-1" style="font-size:7.5px;" [style.background]="config.colors.footerBlueBar">
+                    {{ config.footerPrefix }} {{ companyLocationDisplay() }}
+                  </div>
+                </div>
+              }
+
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
