@@ -677,17 +677,28 @@
                     <span style="font-size:7px;" [style.color]="config.colors.headerBlueWing">{{ companyWebsiteDisplay() }}</span>
                   </div>
                 } @else {
-                  <div class="position-relative bg-white" style="height:34px; z-index:2; flex-shrink:0;">
-                    <svg viewBox="0 0 595 42" style="width:100%; height:34px; display:block;" preserveAspectRatio="none">
-                      <polygon points="138,4 472,4 432,41 138,41" [attr.fill]="config.colors.headerLime"></polygon>
-                      <polygon points="140,5 458,5 424,37 140,37 162,21" [attr.fill]="config.colors.headerGreen"></polygon>
-                      <polygon points="468,5 595,5 595,29 440,29" [attr.fill]="config.colors.headerBlueWing"></polygon>
+                  <div class="position-relative bg-white" style="height:36px; z-index:2; flex-shrink:0;">
+                    <svg viewBox="0 0 595.28 46" style="width:100%; height:36px; display:block;" preserveAspectRatio="none">
+                      <defs>
+                        <linearGradient id="prevHeaderGreen" x1="0%" y1="50%" x2="100%" y2="50%">
+                          <stop offset="0%" [attr.stop-color]="config.colors.headerGreen"></stop>
+                          <stop offset="100%" [attr.stop-color]="config.colors.headerLime"></stop>
+                        </linearGradient>
+                      </defs>
+                      <polygon points="0,10 13.2,10 13.2,44 173,44 159,34.4 475,34.4 503,25.2 560,25.2 595.28,9.8 0,9.8" fill="#CBD5E1" opacity="0.45"></polygon>
+                      <rect x="0" y="8.4" width="15" height="24.4" [attr.fill]="config.colors.headerBlueWing"></rect>
+                      <polygon points="414,22 506,22 475,32.8 414,32.8" [attr.fill]="config.colors.headerBlueWing" opacity="0.45"></polygon>
+                      <polygon points="442,8.4 595.28,8.4 560,23.8 426,23.8" [attr.fill]="config.colors.headerBlueWing"></polygon>
+                      <polygon points="138,8.4 454,8.4 416,32.8 138,32.8" fill="url(#prevHeaderGreen)"></polygon>
+                      <polygon points="13.2,0 174,0 140.5,20.6 174,42.5 13.2,42.5" fill="#FFFFFF"></polygon>
+                      <polyline points="174,0 13.2,0 13.2,42.5 174,42.5" fill="none" [attr.stroke]="config.colors.headerBlueWing" stroke-width="0.85"></polyline>
+                      <polyline points="174,0 140.5,20.6 174,42.5" fill="none" [attr.stroke]="config.colors.headerLime" stroke-width="1.2"></polyline>
                     </svg>
                     @if (bundledLogoUrl()) {
-                      <img [src]="bundledLogoUrl()" alt="Logo" style="position:absolute; left:12px; top:4px; height:24px;" />
+                      <img [src]="bundledLogoUrl()" alt="Logo" style="position:absolute; left:14px; top:3px; height:24px;" />
                     }
-                    <div style="position:absolute; left:140px; right:140px; top:7px; text-align:center; color:#fff; font-weight:700; font-size:11px;">{{ companyShortDisplay() }}</div>
-                    <div style="position:absolute; right:8px; top:8px; color:#fff; font-size:6.5px;">{{ companyWebsiteDisplay() }}</div>
+                    <div style="position:absolute; left:112px; width:168px; top:7px; text-align:center; color:#fff; font-weight:700; font-size:10px; text-shadow:0 1px 1px rgba(15,23,42,0.45);">{{ companyShortDisplay() }}</div>
+                    <div style="position:absolute; right:26px; top:7px; color:#fff; font-size:6px;">{{ companyWebsiteDisplay() }}</div>
                   </div>
                 }
 

@@ -51,9 +51,9 @@ const COLOR_SWATCHES: PdfPresetSwatch[] = [
     label: 'Green Island Classic',
     colors: {
       primary: '#2E3494',
-      headerGreen: '#749658',
-      headerLime: '#8DC63F',
-      headerBlueWing: '#2786C4',
+      headerGreen: '#58B8A7',
+      headerLime: '#9AC637',
+      headerBlueWing: '#1A9CD2',
       footerBlueBar: '#349AD4',
       bannerGradStart: '#BFC4FA',
       bannerGradEnd: '#EFF1FE',

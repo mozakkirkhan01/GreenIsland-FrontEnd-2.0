@@ -8,11 +8,11 @@ export const COLORS = {
   accent: '#F3BA24',           // Gold accent for stars
   accentLight: '#FEF9E7',
 
-  headerGreenStart: '#9AB67B', // Olive/sage top ribbon gradient
-  headerGreenMid: '#749658',
-  headerGreenEnd: '#638448',
-  headerLimeTrim: '#8DC63F',
-  headerBlueWing: '#2786C4',   // Top-right website ribbon
+  headerGreenStart: '#58B8A7', // Teal-to-lime top ribbon gradient
+  headerGreenMid: '#58B8A7',
+  headerGreenEnd: '#7CC275',
+  headerLimeTrim: '#9AC637',
+  headerBlueWing: '#1A9CD2',   // Top-right website ribbon
   footerBlueBar: '#349AD4',    // Full-width bottom office strip
 
   // Section banner pill

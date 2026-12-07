@@ -63,6 +63,14 @@ export function svgGlobe(color = '#FFFFFF', size = 8): any {
   };
 }
 
+export function svgGlobeBadge(bg = '#FFFFFF', ink = '#1E293B', size = 10): any {
+  return {
+    svg: `<svg width="${size}" height="${size}" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="${bg}"/><circle cx="12" cy="12" r="7.2" fill="none" stroke="${ink}" stroke-width="1.4"/><ellipse cx="12" cy="12" rx="3.2" ry="7.2" fill="none" stroke="${ink}" stroke-width="1.2"/><line x1="5" y1="9.5" x2="19" y2="9.5" stroke="${ink}" stroke-width="1.2"/><line x1="5" y1="14.5" x2="19" y2="14.5" stroke="${ink}" stroke-width="1.2"/></svg>`,
+    width: size,
+    height: size,
+  };
+}
+
 export function svgPin(color = '#111827', size = 8): any {
   return {
     svg: `<svg width="${size}" height="${size}" viewBox="0 0 24 24"><path fill="${color}" d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/></svg>`,
