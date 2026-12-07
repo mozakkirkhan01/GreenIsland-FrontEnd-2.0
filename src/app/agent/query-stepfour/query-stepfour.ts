@@ -12,6 +12,8 @@ import pdfMake from 'pdfmake/build/pdfmake';
 import pdfFonts from 'pdfmake/build/vfs_fonts';
 import { PdfImageLoader } from './pdf/helpers/image-loader';
 import { QuotationPdfEngine } from './pdf/quotation-pdf-engine';
+import { ensurePdfMakeFont } from './pdf/theme/pdf-font-loader';
+import { mergePdfBuilderConfig } from './pdf/theme/theme.config';
 
 import { AppService } from '../../utils/app.service';
 import { ConstantData } from '../../utils/constant-data';
@@ -2881,10 +2883,49 @@ xmlns="http://www.w3.org/TR/REC-html40">
     try {
       await this.ensurePdfBrandingMetadata();
       const company = this.companyProfile();
+      const destinationId = Number(this.tripInfo()?.DestinationId) || 0;
 
-      const [cover, logoImage] = await Promise.all([
-        this.pdfImages.loadCover(this.tripInfo()?.DestinationName),
+      // Always fetch latest active design (destination-specific or global default) so admin edits apply immediately.
+      let templateRow: any = null;
+      try {
+        const tplRes: any = await firstValueFrom(
+          this.service.getActivePdfTemplate(this.enc({ DestinationId: destinationId, DocumentType: 'Quotation' }))
+        );
+        if (tplRes?.Message === ConstantData.SuccessMessage) {
+          templateRow = tplRes.Template ?? null;
+        }
+      } catch (err) {
+        console.warn('getActivePdfTemplate failed; using built-in defaults:', err);
+      }
+
+      const builderConfig = mergePdfBuilderConfig(templateRow?.LayoutJson);
+
+      const hotelIds = Array.from(
+        new Set(
+          this.hotels()
+            .map(h => Number(h.HotelId) || 0)
+            .filter(id => id > 0)
+        )
+      );
+
+      const loadCoverPromise = templateRow?.CoverImageDataUrl
+        ? Promise.resolve({
+            dataUrl: templateRow.CoverImageDataUrl as string,
+            isFullPoster: builderConfig.cover.mode === 'poster',
+          })
+        : this.pdfImages.loadCover(this.tripInfo()?.DestinationName);
+
+      const loadHotelImagesPromise = builderConfig.hotels.cardStyle === 'image-text' && hotelIds.length
+        ? firstValueFrom(this.service.getPdfHotelImages(this.enc({ HotelIds: hotelIds })))
+            .then((r: any) => (r?.HotelImages ?? {}) as Record<number, string>)
+            .catch(() => ({} as Record<number, string>))
+        : Promise.resolve({} as Record<number, string>);
+
+      const [cover, logoImage, resolvedFontFamily, hotelImages] = await Promise.all([
+        loadCoverPromise,
         this.pdfImages.loadCompanyLogo(ConstantData.getBaseUrl(), company?.LogoPNG, company?.Logo),
+        ensurePdfMakeFont(pdfMake, builderConfig.fontFamily),
+        loadHotelImagesPromise,
       ]);
 
       const companyName = (company?.CompanyName || '').trim();
@@ -2953,6 +2994,9 @@ xmlns="http://www.w3.org/TR/REC-html40">
         companyAddress,
         companyCity: (company?.CityName || '').trim(),
         companyState: (company?.StateName || '').trim(),
+        hotelImages,
+        builderConfig,
+        resolvedFontFamily,
       });
       pdfMake.createPdf(docDefinition).download(
         `Quotation-${this.formatQuotationNo(this.tripInfo()?.QuotationNo)}.pdf`

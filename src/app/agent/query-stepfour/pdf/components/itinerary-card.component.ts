@@ -1,15 +1,17 @@
 import { COLORS } from '../theme/colors';
+import { PdfPaletteConfig } from '../theme/theme.config';
 
 export interface ItineraryCardData {
   dayNumber: number;
-  ordinalSuffix: string;     // e.g. "st", "nd", "rd"
-  dateLabel: string;         // e.g. "Monday 5th October, 2026"
+  ordinalSuffix: string;
+  dateLabel: string;
   title: string;
   bodyContent: any[];
   includedItems?: string[];
+  colors?: Partial<PdfPaletteConfig>;
 }
 
-function buildDaySquareBadge(dayNumber: number, ordinalSuffix: string): any {
+function buildDaySquareBadge(dayNumber: number, ordinalSuffix: string, badgeBg: string, badgeBorder: string, badgeText: string): any {
   return {
     width: 56,
     stack: [
@@ -23,8 +25,8 @@ function buildDaySquareBadge(dayNumber: number, ordinalSuffix: string): any {
             w: 42,
             h: 40,
             r: 4,
-            color: COLORS.badgeBg,
-            lineColor: COLORS.badgeBorder,
+            color: badgeBg,
+            lineColor: badgeBorder,
             lineWidth: 0.75,
           },
         ],
@@ -32,8 +34,8 @@ function buildDaySquareBadge(dayNumber: number, ordinalSuffix: string): any {
       {
         width: 42,
         stack: [
-          { text: `${dayNumber}${ordinalSuffix}`, fontSize: 13, bold: true, color: COLORS.badgeText, alignment: 'center' },
-          { text: 'Day', fontSize: 8.5, color: COLORS.badgeText, alignment: 'center', margin: [0, 1, 0, 0] },
+          { text: `${dayNumber}${ordinalSuffix}`, fontSize: 13, bold: true, color: badgeText, alignment: 'center' },
+          { text: 'Day', fontSize: 8.5, color: badgeText, alignment: 'center', margin: [0, 1, 0, 0] },
         ],
         margin: [0, 6, 14, 0],
       },
@@ -41,39 +43,51 @@ function buildDaySquareBadge(dayNumber: number, ordinalSuffix: string): any {
   };
 }
 
-function buildPlusBadge(): any {
+function buildPlusBadge(badgeBg: string, badgeBorder: string, badgeText: string): any {
+  // Draw both the rounded square and centered '+' as vector shapes in one canvas
+  // so font baseline/stack-width differences never shift '+' off-center.
   return {
     width: 56,
-    stack: [
+    canvas: [
       {
-        relativePosition: { x: 16, y: 2 },
-        canvas: [
-          {
-            type: 'rect',
-            x: 0,
-            y: 0,
-            w: 24,
-            h: 24,
-            r: 3,
-            color: COLORS.badgeBg,
-            lineColor: COLORS.badgeBorder,
-            lineWidth: 0.75,
-          },
-        ],
+        type: 'rect',
+        x: 16,
+        y: 2,
+        w: 24,
+        h: 24,
+        r: 3,
+        color: badgeBg,
+        lineColor: badgeBorder,
+        lineWidth: 0.75,
       },
       {
-        text: '+',
-        fontSize: 14,
-        color: COLORS.badgeText,
-        alignment: 'center',
-        width: 24,
-        margin: [16, 4.5, 0, 0],
+        type: 'line',
+        x1: 24.5,
+        y1: 14,
+        x2: 31.5,
+        y2: 14,
+        lineWidth: 1.25,
+        lineColor: badgeText,
+      },
+      {
+        type: 'line',
+        x1: 28,
+        y1: 10.5,
+        x2: 28,
+        y2: 17.5,
+        lineWidth: 1.25,
+        lineColor: badgeText,
       },
     ],
   };
 }
 
 export function buildItineraryCard(data: ItineraryCardData): any[] {
+  const primary = data.colors?.primary || COLORS.primary;
+  const badgeBg = data.colors?.badgeBg || COLORS.badgeBg;
+  const badgeBorder = data.colors?.badgeBorder || COLORS.badgeBorder;
+  const badgeText = data.colors?.badgeText || COLORS.badgeText;
+
   const nodes: any[] = [];
   const firstNode = data.bodyContent[0];
   const includeFirstInHeader = Boolean(firstNode && !firstNode.ul && !firstNode.ol && !firstNode.table);
@@ -84,12 +98,12 @@ export function buildItineraryCard(data: ItineraryCardData): any[] {
   nodes.push({
     unbreakable: true,
     columns: [
-      buildDaySquareBadge(data.dayNumber, data.ordinalSuffix),
+      buildDaySquareBadge(data.dayNumber, data.ordinalSuffix, badgeBg, badgeBorder, badgeText),
       {
         width: '*',
         stack: [
           { text: data.dateLabel, fontSize: 8.5, bold: true, color: COLORS.textPrimary, margin: [0, 0, 0, 3] },
-          { text: data.title, fontSize: 12.5, bold: true, color: COLORS.primary, margin: [0, 0, 0, 6] },
+          { text: data.title, fontSize: 12.5, bold: true, color: primary, margin: [0, 0, 0, 6] },
           ...(includeFirstInHeader ? [firstNode] : []),
         ],
       },
@@ -116,12 +130,12 @@ export function buildItineraryCard(data: ItineraryCardData): any[] {
       nodes.push({
         unbreakable: true,
         columns: [
-          buildPlusBadge(),
+          buildPlusBadge(badgeBg, badgeBorder, badgeText),
           {
             width: '*',
             stack: [
               { text: data.dateLabel, fontSize: 8, color: COLORS.textSecondary, margin: [0, 1, 0, 2] },
-              { text: item, fontSize: 11, bold: true, color: COLORS.primary },
+              { text: item, fontSize: 11, bold: true, color: primary },
             ],
           },
         ],

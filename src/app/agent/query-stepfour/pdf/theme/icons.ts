@@ -79,12 +79,12 @@ export function svgStar(filled = true, color = '#F3BA24', emptyColor = '#E5E7EB'
   };
 }
 
-export function buildStarRatingSvgRow(count: number, max = 5, size = 10): any {
+export function buildStarRatingSvgRow(count: number, max = 5, size = 10, activeColor = '#F3BA24'): any {
   const n = Math.max(0, Math.min(max, Math.round(count || 0)));
   return {
     columns: Array.from({ length: max }, (_, idx) => ({
       width: size + 2,
-      ...svgStar(idx < n, '#F3BA24', '#E5E7EB', size),
+      ...svgStar(idx < n, activeColor, '#E5E7EB', size),
     })),
     columnGap: 0,
   };

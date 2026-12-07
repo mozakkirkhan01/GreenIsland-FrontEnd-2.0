@@ -20,9 +20,98 @@ const HEADING_SIZES: Record<string, number> = {
   H1: 14, H2: 11.5, H3: 10.5, H4: 10, H5: 9.5, H6: 9,
 };
 
+const NAMED_HTML_ENTITIES: Record<string, string> = {
+  nbsp: ' ',
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  rsquo: '\u2019',
+  lsquo: '\u2018',
+  rdquo: '\u201D',
+  ldquo: '\u201C',
+  ndash: '\u2013',
+  mdash: '\u2014',
+  hellip: '\u2026',
+  bull: '\u2022',
+  copy: '\u00A9',
+  reg: '\u00AE',
+  trade: '\u2122',
+  deg: '\u00B0',
+};
+
+/** Decodes numeric (&#34;, &#10;, &#8217;, &#xA0;) and common named HTML entities without evaluating HTML markup. */
+export function decodeHtmlEntities(input: string | null | undefined, maxPasses = 2): string {
+  if (!input) return '';
+  let current = String(input);
+  for (let pass = 0; pass < maxPasses; pass++) {
+    const next = current
+      .replace(/&#(\d+);/g, (match, dec) => {
+        const code = Number(dec);
+        if (!Number.isFinite(code) || code < 0 || code > 0x10ffff) return match;
+        if (code === 160) return ' ';
+        try { return String.fromCodePoint(code); } catch { return match; }
+      })
+      .replace(/&#x([0-9a-f]+);/gi, (match, hex) => {
+        const code = parseInt(hex, 16);
+        if (!Number.isFinite(code) || code < 0 || code > 0x10ffff) return match;
+        if (code === 160) return ' ';
+        try { return String.fromCodePoint(code); } catch { return match; }
+      })
+      .replace(/&([a-z]+);/gi, (match, name) => NAMED_HTML_ENTITIES[name.toLowerCase()] ?? match);
+    if (next === current) break;
+    current = next;
+  }
+  return current.replace(/\u00A0/g, ' ');
+}
+
 export function sanitizeQuillHtml(raw: string | null | undefined, sanitizerFn: (html: string) => string | null): string {
   if (!raw) return '';
   return sanitizerFn(raw) || '';
+}
+
+/**
+ * Unified entry point for DaySchedule / Terms rich content in PDFs:
+ * sanitizes actual HTML fragments before DOM parsing, while passing plain-text /
+ * Markdown content straight to entity-decoded markdown rendering so Angular's
+ * HTML serializer never turns ", \n, and ’ into literal &#34; / &#10; / &#8217;.
+ */
+export function richTextToPdfMake(
+  raw: string | null | undefined,
+  sanitizeHtmlFn?: (html: string) => string | null,
+): any[] {
+  const input = (raw || '').trim();
+  if (!input) return [];
+
+  if (looksLikeHtml(input)) {
+    const sanitized = sanitizeHtmlFn ? (sanitizeHtmlFn(input) || '') : input;
+    return sanitized ? htmlToPdfMake(sanitized) : [];
+  }
+
+  return markdownFallbackToPdfMake(input);
+}
+
+/** Extracts plain decoded text from either HTML fragments or entity-encoded plain text. */
+export function richTextToPlainText(
+  raw: string | null | undefined,
+  sanitizeHtmlFn?: (html: string) => string | null,
+): string {
+  const input = (raw || '').trim();
+  if (!input) return '';
+
+  if (looksLikeHtml(input) && typeof DOMParser !== 'undefined') {
+    const sanitized = sanitizeHtmlFn ? (sanitizeHtmlFn(input) || '') : input;
+    const cleanHtml = sanitized
+      .replace(/&nbsp;/gi, ' ')
+      .replace(/&#160;/g, ' ')
+      .replace(/&#xA0;/gi, ' ')
+      .replace(/\u00A0/g, ' ');
+    const doc = new DOMParser().parseFromString(cleanHtml, 'text/html');
+    return decodeHtmlEntities(doc.body.textContent || '', 1).trim();
+  }
+
+  return decodeHtmlEntities(input, 2).trim();
 }
 
 export function htmlToPdfMake(html: string): any[] {
@@ -38,12 +127,12 @@ export function htmlToPdfMake(html: string): any[] {
     const block = convertBlock(node);
     if (block) out.push(block);
   });
-  return out.length ? out : [{ text: doc.body.textContent || '' }];
+  return out.length ? out : [{ text: decodeHtmlEntities(doc.body.textContent || '', 1) }];
 }
 
 function convertBlock(node: ChildNode): any | null {
   if (node.nodeType === Node.TEXT_NODE) {
-    const text = node.textContent || '';
+    const text = decodeHtmlEntities(node.textContent || '', 1);
     return text.trim() ? { text } : null;
   }
   if (node.nodeType !== Node.ELEMENT_NODE) return null;
@@ -139,7 +228,7 @@ function parseInlineStyle(el: HTMLElement): Record<string, any> {
 
 function appendInline(node: ChildNode, style: Record<string, any>, out: any[]): void {
   if (node.nodeType === Node.TEXT_NODE) {
-    const text = node.textContent;
+    const text = decodeHtmlEntities(node.textContent, 1);
     if (text) out.push({ text, ...style });
     return;
   }
@@ -156,7 +245,7 @@ function appendInline(node: ChildNode, style: Record<string, any>, out: any[]): 
       if (tag === 'U') nextStyle = { ...nextStyle, decoration: 'underline' };
       if (tag === 'A') {
         const href = el.getAttribute('href') || '';
-        const label = el.textContent || href;
+        const label = decodeHtmlEntities(el.textContent || href, 1);
         out.push({ text: label, link: href, color: '#2563eb', decoration: 'underline', ...style });
         return;
       }
@@ -210,9 +299,10 @@ function normalizeCssColor(input: string): string {
 export function markdownFallbackToPdfMake(raw: string): any[] {
   if (!raw || !raw.trim()) return [];
 
-  // Strip a single pair of wrapping quote marks some editors add around the
-  // whole block ("After breakfast... Andaman.") — cosmetic only.
-  let text = raw.trim();
+  // Decode any HTML entities (e.g. &#34;, &#10;, &#8217;) before splitting lines
+  // or stripping the outer quote pair wrapped around imported text blocks.
+  let text = decodeHtmlEntities(raw, 2).trim();
+  if (!text) return [];
   const wrapped = text.match(/^["\u201C]([\s\S]*)["\u201D]$/);
   if (wrapped) text = wrapped[1].trim();
 

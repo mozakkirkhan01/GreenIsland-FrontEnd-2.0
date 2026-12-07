@@ -1,15 +1,29 @@
 import { COLORS } from '../theme/colors';
 import { CONTENT_WIDTH } from '../theme/spacing';
+import { PdfPaletteConfig } from '../theme/theme.config';
 
 export interface SectionTitleData {
   title: string;
   subtitle?: string;
+  colors?: Partial<PdfPaletteConfig>;
+  radius?: number;
 }
 
-export function buildSectionBanner(titleOrData: string | SectionTitleData, subtitle?: string): any {
+export function buildSectionBanner(
+  titleOrData: string | SectionTitleData,
+  subtitle?: string,
+  colors?: Partial<PdfPaletteConfig>,
+  radius?: number,
+): any {
   const data: SectionTitleData = typeof titleOrData === 'string'
-    ? { title: titleOrData, subtitle }
+    ? { title: titleOrData, subtitle, colors, radius }
     : titleOrData;
+
+  const gradStart = data.colors?.bannerGradStart || COLORS.bannerGradStart;
+  const gradEnd = data.colors?.bannerGradEnd || COLORS.bannerGradEnd;
+  const accentBar = data.colors?.bannerAccentBar || COLORS.bannerAccentBar;
+  const primary = data.colors?.primary || COLORS.primary;
+  const r = data.radius != null ? data.radius : 4;
 
   const bannerHeight = 32;
   const contentStack: any[] = [
@@ -25,8 +39,8 @@ export function buildSectionBanner(titleOrData: string | SectionTitleData, subti
               y: 0,
               w: CONTENT_WIDTH,
               h: bannerHeight,
-              r: 4,
-              linearGradient: [COLORS.bannerGradStart, COLORS.bannerGradEnd],
+              r,
+              linearGradient: [gradStart, gradEnd],
             },
             {
               type: 'rect',
@@ -34,8 +48,8 @@ export function buildSectionBanner(titleOrData: string | SectionTitleData, subti
               y: 0,
               w: 5,
               h: bannerHeight,
-              r: 2,
-              color: COLORS.bannerAccentBar,
+              r: Math.min(r, 2),
+              color: accentBar,
             },
           ],
         },
@@ -43,7 +57,7 @@ export function buildSectionBanner(titleOrData: string | SectionTitleData, subti
           text: data.title,
           fontSize: 13.5,
           bold: true,
-          color: COLORS.primary,
+          color: primary,
           margin: [18, 8, 12, 8],
         },
       ],
@@ -55,7 +69,7 @@ export function buildSectionBanner(titleOrData: string | SectionTitleData, subti
       text: data.subtitle,
       fontSize: 10,
       bold: true,
-      color: COLORS.primary,
+      color: primary,
       margin: [4, 0, 0, 10],
     });
   }
@@ -65,12 +79,12 @@ export function buildSectionBanner(titleOrData: string | SectionTitleData, subti
 
 export { buildSectionBanner as buildSectionTitle };
 
-export function buildSubTitle(text: string): any {
+export function buildSubTitle(text: string, color?: string): any {
   return {
     text,
     fontSize: 11,
     bold: true,
-    color: COLORS.primary,
+    color: color || COLORS.primary,
     margin: [2, 6, 0, 8],
   };
 }

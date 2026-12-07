@@ -1,5 +1,5 @@
 import { COLORS } from '../theme/colors';
-import { ThemeConfig } from '../theme/theme.config';
+import { ThemeConfig, PdfBuilderConfig } from '../theme/theme.config';
 import { svgGlobe } from '../theme/icons';
 
 export interface HeaderData {
@@ -7,6 +7,7 @@ export interface HeaderData {
   logoImage: string | null;
   website?: string;
   theme?: ThemeConfig;
+  design?: PdfBuilderConfig;
 }
 
 export function buildHeader(data: HeaderData, currentPage: number): any {
@@ -14,6 +15,60 @@ export function buildHeader(data: HeaderData, currentPage: number): any {
 
   const brandTitle = (data.shortName || '').toUpperCase();
   const webUrl = data.website || '';
+  const palette = data.design?.colors;
+  const headerGreen = palette?.headerGreen || COLORS.headerGreenMid;
+  const headerLime = palette?.headerLime || COLORS.headerLimeTrim;
+  const headerBlue = palette?.headerBlueWing || COLORS.headerBlueWing;
+  const primary = palette?.primary || COLORS.primary;
+  const style = data.design?.headerStyle || 'chevron';
+
+  if (style === 'minimal') {
+    const minimalItems: any[] = [
+      {
+        absolutePosition: { x: 0, y: 0 },
+        canvas: [
+          { type: 'rect', x: 0, y: 0, w: 595.28, h: 42, color: '#FFFFFF' },
+          { type: 'rect', x: 0, y: 40, w: 595.28, h: 2.5, color: headerGreen },
+        ],
+      },
+    ];
+
+    if (data.logoImage) {
+      minimalItems.push({
+        absolutePosition: { x: 24, y: 4 },
+        image: data.logoImage,
+        fit: [115, 34],
+      });
+    }
+
+    if (brandTitle) {
+      minimalItems.push({
+        absolutePosition: { x: 165, y: 12 },
+        width: 265,
+        text: brandTitle,
+        fontSize: 14.5,
+        bold: true,
+        color: primary,
+        alignment: 'center',
+        characterSpacing: 0.7,
+      });
+    }
+
+    if (webUrl) {
+      minimalItems.push({
+        absolutePosition: { x: 438, y: 14 },
+        width: 136,
+        columns: [
+          { width: '*', text: '' },
+          { width: 10, ...svgGlobe(headerBlue, 8.5), margin: [0, 1, 2, 0] },
+          { width: 'auto', text: webUrl, fontSize: 8, bold: true, color: headerBlue },
+        ],
+        columnGap: 2,
+      });
+    }
+
+    return { stack: minimalItems };
+  }
 
   // A4 width = 595.28pt. White logo backing + chevron green center ribbon + lime trim + right blue wing.
   const ribbonCanvas: any[] = [
@@ -38,7 +93,7 @@ export function buildHeader(data: HeaderData, currentPage: number): any {
         { x: 432, y: 41 },
         { x: 138, y: 41 },
       ],
-      color: COLORS.headerLimeTrim,
+      color: headerLime,
     },
     {
       type: 'polyline',
@@ -50,7 +105,7 @@ export function buildHeader(data: HeaderData, currentPage: number): any {
         { x: 140, y: 37 },
         { x: 162, y: 21 },
       ],
-      color: COLORS.headerGreenMid,
+      color: headerGreen,
     },
     {
       type: 'polyline',
@@ -61,7 +116,7 @@ export function buildHeader(data: HeaderData, currentPage: number): any {
         { x: 595.28, y: 29 },
         { x: 440, y: 29 },
       ],
-      color: COLORS.headerBlueWing,
+      color: headerBlue,
     },
     {
       type: 'polyline',
@@ -72,7 +127,7 @@ export function buildHeader(data: HeaderData, currentPage: number): any {
         { x: 140, y: 37 },
       ],
       lineWidth: 1.5,
-      lineColor: COLORS.headerLimeTrim,
+      lineColor: headerLime,
     },
   ];
 

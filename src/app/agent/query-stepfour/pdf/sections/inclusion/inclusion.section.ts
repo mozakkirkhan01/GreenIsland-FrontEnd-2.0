@@ -2,6 +2,7 @@ import type { PdfBuildContext } from '../../quotation-pdf-engine';
 import { buildSectionBanner } from '../../components/section-title.component';
 import { COLORS } from '../../theme/colors';
 import { forcePageBreakBefore } from '../../helpers/page-break';
+import { richTextToPlainText } from '../../helpers/html-to-pdfmake';
 
 function coloredDot(color: string): any {
   return {
@@ -10,24 +11,34 @@ function coloredDot(color: string): any {
   };
 }
 
-function buildBulletItems(items: string[], dotColor: string): any[] {
+function buildBulletItems(items: string[], dotColor: string, fontSize: number): any[] {
   return items.map(text => ({
     columns: [
       coloredDot(dotColor),
-      { width: '*', text, fontSize: 9.5, color: COLORS.textPrimary, lineHeight: 1.35 },
+      { width: '*', text, fontSize, color: COLORS.textPrimary, lineHeight: 1.35 },
     ],
     columnGap: 6,
     margin: [2, 0, 0, 7],
   }));
 }
 
-export function buildInclusionSection(ctx: PdfBuildContext): any[] {
-  const incItems = ctx.inclusions.map((i: any) => ctx.inclusionText(i)).filter(Boolean);
-  const excItems = ctx.exclusions.map((e: any) => ctx.exclusionText(e)).filter(Boolean);
+export function buildInclusionSection(ctx: PdfBuildContext, hasPriorContent = true): any[] {
+  const incItems = ctx.inclusions
+    .map((i: any) => richTextToPlainText(ctx.inclusionText(i), ctx.sanitizeHtml))
+    .filter(Boolean);
+  const excItems = ctx.exclusions
+    .map((e: any) => richTextToPlainText(ctx.exclusionText(e), ctx.sanitizeHtml))
+    .filter(Boolean);
   if (!incItems.length && !excItems.length) return [];
 
+  const sectionTitle = ctx.sectionTitle?.('inclusions', 'Inclusions/Exclusions') || 'Inclusions/Exclusions';
+  const fontSize = ctx.design?.baseFontSize || 9.5;
+  const warningText = (ctx.design?.copy?.exclusionWarning || '').trim()
+    || 'Anything not mentioned in the inclusions is excluded.';
+
+  const banner = buildSectionBanner(sectionTitle, undefined, ctx.design?.colors, ctx.design?.bannerRadius);
   const nodes: any[] = [
-    forcePageBreakBefore(buildSectionBanner('Inclusions/Exclusions')),
+    hasPriorContent ? forcePageBreakBefore(banner) : banner,
   ];
 
   if (incItems.length) {
@@ -40,7 +51,7 @@ export function buildInclusionSection(ctx: PdfBuildContext): any[] {
         decoration: 'underline',
         margin: [0, 4, 0, 12],
       },
-      ...buildBulletItems(incItems, COLORS.success),
+      ...buildBulletItems(incItems, COLORS.success, fontSize),
     );
   }
 
@@ -54,7 +65,7 @@ export function buildInclusionSection(ctx: PdfBuildContext): any[] {
         decoration: 'underline',
         margin: [0, incItems.length ? 22 : 4, 0, 12],
       },
-      ...buildBulletItems(excItems, COLORS.danger),
+      ...buildBulletItems(excItems, COLORS.danger, fontSize),
     );
   }
 
@@ -66,8 +77,8 @@ export function buildInclusionSection(ctx: PdfBuildContext): any[] {
       },
       {
         width: '*',
-        text: 'Anything not mentioned in the inclusions is excluded.',
-        fontSize: 9.5,
+        text: warningText,
+        fontSize,
         bold: true,
         color: COLORS.warningText,
       },

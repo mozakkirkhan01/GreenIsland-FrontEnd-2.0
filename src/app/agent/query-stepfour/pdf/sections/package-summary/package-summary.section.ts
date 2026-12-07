@@ -4,7 +4,6 @@ import { quotePriceTableLayout } from '../../helpers/layout';
 import { COLORS } from '../../theme/colors';
 
 function formatBreakdownPaxSuffix(b: { label: string; count: number; paxLabel: string }): string {
-  // child-cweb/child-cnb already encode count in paxLabel (e.g. "1 Child (6y)"), whereas adult rows pass "Pax"
   const alreadyHasCount = /^\d+\s/.test(b.paxLabel || '');
   const qtyText = alreadyHasCount ? b.paxLabel : `${b.count} ${b.paxLabel}`;
   return `${b.label} x ${qtyText}`;
@@ -79,11 +78,15 @@ export function buildPackageSummarySection(ctx: PdfBuildContext): any[] {
   if (ctx.hideTotalPrice || !ctx.packageTypes.length) return [];
 
   const count = ctx.packageTypes.length;
+  const baseTitle = ctx.sectionTitle?.('price', 'Quote Price') || 'Quote Price';
   const bannerTitle = count === 1
-    ? 'Quote Price'
-    : `Quote Price (${count} Package Categories/Options)`;
+    ? baseTitle
+    : `${baseTitle} (${count} Package Categories/Options)`;
+  const primary = ctx.design?.colors?.primary || COLORS.primary;
 
-  const nodes: any[] = [buildSectionBanner(bannerTitle)];
+  const nodes: any[] = [
+    buildSectionBanner(bannerTitle, undefined, ctx.design?.colors, ctx.design?.bannerRadius),
+  ];
 
   ctx.packageTypes.forEach((pkg: any, idx: number) => {
     if (count > 1) {
@@ -91,7 +94,7 @@ export function buildPackageSummarySection(ctx: PdfBuildContext): any[] {
         text: `Option ${idx + 1}: ${pkg.PackageTypeName || 'Package'}`,
         fontSize: 10.5,
         bold: true,
-        color: COLORS.primary,
+        color: primary,
         margin: [2, idx === 0 ? 0 : 6, 0, 6],
       });
     }

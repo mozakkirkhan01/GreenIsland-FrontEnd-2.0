@@ -1,5 +1,5 @@
 import { COLORS } from '../theme/colors';
-import { ThemeConfig } from '../theme/theme.config';
+import { ThemeConfig, PdfBuilderConfig } from '../theme/theme.config';
 import { svgPhone, svgMail, svgPin } from '../theme/icons';
 
 export interface FooterData {
@@ -10,6 +10,7 @@ export interface FooterData {
   city?: string;
   state?: string;
   theme?: ThemeConfig;
+  design?: PdfBuilderConfig;
 }
 
 export function buildFooter(data: FooterData, currentPage: number): any {
@@ -18,15 +19,19 @@ export function buildFooter(data: FooterData, currentPage: number): any {
   const phone = data.phone || '';
   const email = data.email || '';
   const address = data.address || '';
+  const prefix = (data.design?.footerPrefix ?? 'Head Office :').trim();
+  const blueBar = data.design?.colors?.footerBlueBar || COLORS.footerBlueBar;
+  const compactMode = data.design?.footerMode === 'compact';
 
   const locationSummary = [data.city, data.state].filter(Boolean).join(', ');
   const barText = locationSummary
-    ? `Head Office : ${locationSummary}`
+    ? `${prefix ? `${prefix} ` : ''}${locationSummary}`
     : (data.companyName || '');
 
-  return {
-    margin: [0, 3, 0, 0],
-    stack: [
+  const stack: any[] = [];
+
+  if (!compactMode) {
+    stack.push(
       {
         canvas: [{ type: 'line', x1: 20, y1: 0, x2: 575.28, y2: 0, lineWidth: 0.5, lineColor: COLORS.borderLight }],
         margin: [0, 0, 0, 4],
@@ -59,28 +64,36 @@ export function buildFooter(data: FooterData, currentPage: number): any {
           }] : []),
         ],
       },
-      ...(barText ? [{
-        table: {
-          widths: ['*'],
-          body: [[
-            {
-              text: barText,
-              fontSize: 8.5,
-              color: COLORS.textOnDark,
-              alignment: 'center',
-              fillColor: COLORS.footerBlueBar,
-              border: [false, false, false, false],
-            },
-          ]],
-        },
-        layout: {
-          defaultBorder: false,
-          paddingLeft: () => 10,
-          paddingRight: () => 10,
-          paddingTop: () => 4,
-          paddingBottom: () => 5,
-        },
-      }] : []),
-    ],
+    );
+  }
+
+  if (barText) {
+    stack.push({
+      table: {
+        widths: ['*'],
+        body: [[
+          {
+            text: barText,
+            fontSize: 8.5,
+            color: COLORS.textOnDark,
+            alignment: 'center',
+            fillColor: blueBar,
+            border: [false, false, false, false],
+          },
+        ]],
+      },
+      layout: {
+        defaultBorder: false,
+        paddingLeft: () => 10,
+        paddingRight: () => 10,
+        paddingTop: () => 4,
+        paddingBottom: () => 5,
+      },
+    });
+  }
+
+  return {
+    margin: [0, compactMode ? 24 : 3, 0, 0],
+    stack,
   };
 }

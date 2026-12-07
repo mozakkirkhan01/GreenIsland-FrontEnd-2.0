@@ -1,7 +1,15 @@
-import { PDF_STYLES, PDF_DEFAULT_STYLE } from './theme/styles';
+import { buildPdfStyles, PDF_DEFAULT_STYLE } from './theme/styles';
 import { PAGE_MARGINS } from './theme/spacing';
 import { COLORS } from './theme/colors';
-import { ThemeConfig, ThemeConfigOverride, mergeThemeConfig } from './theme/theme.config';
+import {
+  ThemeConfig,
+  ThemeConfigOverride,
+  mergeThemeConfig,
+  PdfBuilderConfig,
+  PdfSectionKey,
+  mergePdfBuilderConfig,
+  expandWatermarkPlaceholders,
+} from './theme/theme.config';
 
 import { buildHeader } from './components/header.component';
 import { buildFooter } from './components/footer.component';
@@ -75,24 +83,38 @@ export interface PdfBuildContext {
   companyAddress?: string;
   companyCity?: string;
   companyState?: string;
+  hotelImages?: Record<number, string>;
+  defaultHotelImage?: string | null;
   themeOverride?: ThemeConfigOverride | null;
+  builderConfig?: Partial<PdfBuilderConfig> | string | null;
+  resolvedFontFamily?: string;
+  /** Resolved internally by QuotationPdfEngine; read-only for section builders. */
+  design?: PdfBuilderConfig;
+  /** Resolves a section banner heading with PdfBuilder override fallback. */
+  sectionTitle?: (key: PdfSectionKey, fallback: string) => string;
 }
 
-const SECTION_BUILDERS: Array<(ctx: PdfBuildContext) => any[]> = [
-  buildCoverSection,
-  buildSummarySection,
-  buildPackageSummarySection,
-  buildAccommodationSection,
-  buildTransportSection,
-  buildItinerarySection,
-  buildInclusionSection,
-  buildTermsSection,
-  buildBackCoverSection,
-];
+const SECTION_BUILDER_MAP: Record<PdfSectionKey, (ctx: PdfBuildContext, hasPriorContent: boolean) => any[]> = {
+  summary: (ctx) => buildSummarySection(ctx),
+  price: (ctx) => buildPackageSummarySection(ctx),
+  hotels: (ctx, prior) => buildAccommodationSection(ctx, prior),
+  transport: (ctx) => buildTransportSection(ctx),
+  itinerary: (ctx) => buildItinerarySection(ctx),
+  inclusions: (ctx, prior) => buildInclusionSection(ctx, prior),
+  terms: (ctx, prior) => buildTermsSection(ctx, prior),
+  closing: (ctx, prior) => buildBackCoverSection(ctx, prior),
+};
 
 export class QuotationPdfEngine {
   build(ctx: PdfBuildContext): any {
-    const theme = mergeThemeConfig(ctx.themeOverride);
+    const design = mergePdfBuilderConfig(ctx.builderConfig);
+    const theme = mergeThemeConfig({
+      ...ctx.themeOverride,
+      watermark: {
+        ...design.watermark,
+        ...(ctx.themeOverride?.watermark || {}),
+      },
+    });
 
     const resolvedCompanyName = (ctx.companyName || theme.agency.name || '').trim();
     const resolvedShortName = (ctx.companyShortName || theme.agency.shortName || resolvedCompanyName).trim();
@@ -102,6 +124,10 @@ export class QuotationPdfEngine {
     const resolvedAddress = (ctx.companyAddress || theme.agency.headOffice || '').trim();
     const resolvedCity = (ctx.companyCity || theme.agency.city || '').trim();
     const resolvedState = (ctx.companyState || theme.agency.state || '').trim();
+
+    const titleMap = new Map<PdfSectionKey, string>(
+      design.sections.map(s => [s.key, s.title]),
+    );
 
     const normalizedCtx: PdfBuildContext = {
       ...ctx,
@@ -113,13 +139,39 @@ export class QuotationPdfEngine {
       companyAddress: resolvedAddress,
       companyCity: resolvedCity,
       companyState: resolvedState,
+      design,
+      sectionTitle: (key: PdfSectionKey, fallback: string) => (titleMap.get(key) || '').trim() || fallback,
     };
 
-    const content = SECTION_BUILDERS.flatMap(build => build(normalizedCtx));
+    const bodyNodes: any[] = [];
+    for (const sec of design.sections) {
+      if (!sec.visible) continue;
+      const builder = SECTION_BUILDER_MAP[sec.key];
+      if (!builder) continue;
+      const chunk = builder(normalizedCtx, bodyNodes.length > 0);
+      if (chunk?.length) {
+        bodyNodes.push(...chunk);
+      }
+    }
+
+    const content = [
+      ...buildCoverSection(normalizedCtx),
+      ...bodyNodes,
+    ];
+
+    const bottomMargin = design.footerMode === 'compact' ? 38 : PAGE_MARGINS[3];
+    const effectiveMargins: [number, number, number, number] = [
+      PAGE_MARGINS[0],
+      PAGE_MARGINS[1],
+      PAGE_MARGINS[2],
+      bottomMargin,
+    ];
+
+    const activeFont = (ctx.resolvedFontFamily || design.fontFamily || PDF_DEFAULT_STYLE.font).trim();
 
     return {
       pageSize: 'A4',
-      pageMargins: PAGE_MARGINS,
+      pageMargins: effectiveMargins,
       background: (currentPage: number, pageSize: any) =>
         currentPage === 1
           ? buildCoverBackground(normalizedCtx, pageSize)
@@ -129,6 +181,7 @@ export class QuotationPdfEngine {
         logoImage: ctx.logoImage,
         website: resolvedWebsite,
         theme,
+        design,
       }, currentPage),
       footer: (currentPage: number) => buildFooter({
         companyName: resolvedCompanyName,
@@ -138,10 +191,15 @@ export class QuotationPdfEngine {
         city: resolvedCity,
         state: resolvedState,
         theme,
+        design,
       }, currentPage),
       content,
-      styles: PDF_STYLES,
-      defaultStyle: PDF_DEFAULT_STYLE,
+      styles: buildPdfStyles(design),
+      defaultStyle: {
+        ...PDF_DEFAULT_STYLE,
+        font: activeFont,
+        fontSize: design.baseFontSize || PDF_DEFAULT_STYLE.fontSize,
+      },
     };
   }
 }
@@ -152,19 +210,29 @@ function buildWatermark(
   pageSize: { width: number; height: number },
   companyName?: string,
 ): any {
-  if (!theme.watermark.enabled) return null;
-  const companyLabel = (companyName || '').trim();
-  if (!companyLabel) return null;
+  const wm = ctx.design?.watermark || theme.watermark;
+  if (!wm.enabled || wm.opacity <= 0) return null;
 
+  const companyLabel = (companyName || '').trim();
   const tripNo = ctx.tripInfo?.QuotationNo != null ? ctx.formatQuotationNo(ctx.tripInfo.QuotationNo) : '';
-  const phrase = tripNo ? `${companyLabel}  \u2022  Trip# ${tripNo}  \u2022  ` : `${companyLabel}  \u2022  `;
+
+  let unit = '';
+  const customText = (wm.text || '').trim();
+  if (customText) {
+    const expanded = expandWatermarkPlaceholders(customText, companyLabel, tripNo);
+    unit = expanded ? `${expanded}  \u2022  ` : '';
+  } else if (companyLabel) {
+    unit = tripNo ? `${companyLabel}  \u2022  Trip# ${tripNo}  \u2022  ` : `${companyLabel}  \u2022  `;
+  }
+
+  if (!unit) return null;
 
   return {
-    text: phrase.repeat(65),
-    fontSize: theme.watermark.fontSize,
+    text: unit.repeat(65),
+    fontSize: wm.fontSize || 9.5,
     color: COLORS.watermark,
-    opacity: theme.watermark.opacity,
-    angle: theme.watermark.angle,
+    opacity: wm.opacity,
+    angle: wm.angle ?? -28,
     lineHeight: 2.3,
     absolutePosition: { x: -160, y: -180 },
     width: pageSize.width + 520,

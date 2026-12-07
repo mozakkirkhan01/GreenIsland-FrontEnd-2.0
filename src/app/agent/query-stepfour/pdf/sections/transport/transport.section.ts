@@ -12,6 +12,8 @@ export function buildTransportSection(ctx: PdfBuildContext): any[] {
   );
   if (!days.length) return [];
 
+  const sectionTitle = ctx.sectionTitle?.('transport', 'Transportation and Activities') || 'Transportation and Activities';
+
   const body: any[][] = [
     [
       { text: 'Day', fontSize: 9.5, bold: true, color: COLORS.textPrimary },
@@ -92,7 +94,7 @@ export function buildTransportSection(ctx: PdfBuildContext): any[] {
   }
 
   return [
-    buildSectionBanner('Transportation and Activities'),
+    buildSectionBanner(sectionTitle, undefined, ctx.design?.colors, ctx.design?.bannerRadius),
     {
       table: {
         headerRows: 1,

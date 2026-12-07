@@ -15,6 +15,7 @@ export function buildSummarySection(ctx: PdfBuildContext): any[] {
 
   const nights = Number(trip?.NoOfNights) || 0;
   const days = nights + 1;
+  const customIntro = (ctx.design?.copy?.introText || '').trim();
 
   const nodes: any[] = [
     { text: `Dear ${trip?.ContactName || 'Guest'},`, fontSize: 10.5, bold: true, color: COLORS.textPrimary, margin: [0, 6, 0, 12] },
@@ -31,15 +32,23 @@ export function buildSummarySection(ctx: PdfBuildContext): any[] {
   }
 
   nodes.push(
-    {
-      text: [
-        { text: 'Our sales team has put up this ', fontSize: 10, color: COLORS.textPrimary },
-        { text: 'Quote', fontSize: 10, bold: true, color: COLORS.textPrimary },
-        { text: " regarding your upcoming trip. Please go through it and let's know if you would like any changes in any of the provided services. Contact details are provided at the end.", fontSize: 10, color: COLORS.textPrimary },
-      ],
-      lineHeight: 1.35,
-      margin: [0, 0, 0, 22],
-    },
+    customIntro
+      ? {
+          text: customIntro,
+          fontSize: 10,
+          color: COLORS.textPrimary,
+          lineHeight: 1.35,
+          margin: [0, 0, 0, 22],
+        }
+      : {
+          text: [
+            { text: 'Our sales team has put up this ', fontSize: 10, color: COLORS.textPrimary },
+            { text: 'Quote', fontSize: 10, bold: true, color: COLORS.textPrimary },
+            { text: " regarding your upcoming trip. Please go through it and let's know if you would like any changes in any of the provided services. Contact details are provided at the end.", fontSize: 10, color: COLORS.textPrimary },
+          ],
+          lineHeight: 1.35,
+          margin: [0, 0, 0, 22],
+        },
     {
       columns: [
         {

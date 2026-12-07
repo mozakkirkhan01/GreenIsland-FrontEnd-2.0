@@ -6,22 +6,26 @@ import { borderedBoxLayout } from '../../helpers/layout';
 import { formatCheckInDate, parseStarRating, normalizeMealPlanName } from '../../helpers/formatter';
 import { COLORS } from '../../theme/colors';
 
-export function buildAccommodationSection(ctx: PdfBuildContext): any[] {
+export function buildAccommodationSection(ctx: PdfBuildContext, hasPriorContent = true): any[] {
   const out: any[] = [];
   let printedBanner = false;
   const multiOption = ctx.packageTypes.length > 1;
+  const hotelCfg = ctx.design?.hotels;
+  const colors = ctx.design?.colors;
+  const sectionTitle = (hotelCfg?.title || ctx.sectionTitle?.('hotels', 'Hotels / Accommodations') || 'Hotels / Accommodations').trim();
 
   for (const [idx, pkg] of ctx.packageTypes.entries()) {
     const hotels = ctx.hotelsByPackage(pkg.QuotePackageTypeId);
     if (!hotels.length) continue;
 
     if (!printedBanner) {
-      out.push(forcePageBreakBefore(buildSectionBanner('Hotels / Accommodations')));
+      const banner = buildSectionBanner(sectionTitle, undefined, colors, ctx.design?.bannerRadius);
+      out.push(hasPriorContent ? forcePageBreakBefore(banner) : banner);
       printedBanner = true;
     }
 
     if (multiOption) {
-      out.push(buildSubTitle(`Option ${idx + 1}: ${pkg.PackageTypeName}`));
+      out.push(buildSubTitle(`Option ${idx + 1}: ${pkg.PackageTypeName}`, colors?.primary));
     }
 
     for (const group of groupConsecutiveSameHotelNights(hotels)) {
@@ -32,7 +36,7 @@ export function buildAccommodationSection(ctx: PdfBuildContext): any[] {
       (si: any) => Number(si.QuotePackageTypeId || 0) === Number(pkg.QuotePackageTypeId),
     );
     if (pkgInclusions.length) {
-      out.push(buildSubTitle('Hotel Special Inclusions'));
+      out.push(buildSubTitle('Hotel Special Inclusions', colors?.primary));
       for (const si of pkgInclusions) {
         out.push({
           table: {
@@ -80,6 +84,7 @@ function groupConsecutiveSameHotelNights(hotels: any[]): any[][] {
 
 function toHotelCardData(ctx: PdfBuildContext, group: any[]): HotelCardData {
   const first = group[0];
+  const hotelCfg = ctx.design?.hotels;
   const similarNames = ctx.hasSimilarHotels(first.QuoteHotelId)
     ? ctx.similarHotels
         .filter((s: any) => Number(s.ParentQuoteHotelId) === Number(first.QuoteHotelId))
@@ -88,6 +93,9 @@ function toHotelCardData(ctx: PdfBuildContext, group: any[]): HotelCardData {
     : [];
 
   const starRating = parseStarRating(first.StarRating ?? first.HotelCategoryName);
+  const hotelImage = (first.HotelId && ctx.hotelImages?.[Number(first.HotelId)])
+    || ctx.defaultHotelImage
+    || null;
 
   return {
     nightOrdinals: group.map(h => `${h.NightNumber}${ctx.ordinal(h.NightNumber)}`),
@@ -100,5 +108,11 @@ function toHotelCardData(ctx: PdfBuildContext, group: any[]): HotelCardData {
     paxText: ctx.paxSummary ? ctx.paxSummary(first) : (first.PaxPerRoom ? `${first.PaxPerRoom} Pax` : ''),
     mealPlanText: normalizeMealPlanName(first.MealPlan),
     similarHotels: similarNames,
+    addSimilarWord: !!hotelCfg?.addSimilarWord,
+    similarLabel: hotelCfg?.similarOptionsLabel || 'Similar Options',
+    cardStyle: hotelCfg?.cardStyle || 'text-only',
+    imagePosition: hotelCfg?.imagePosition || 'right',
+    hotelImage,
+    colors: ctx.design?.colors,
   };
 }
